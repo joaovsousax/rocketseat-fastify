@@ -41,6 +41,17 @@ const databaseErrorCauseSchema = z.object({
   }),
 });
 
+export const notFoundResponseSchema = z
+  .object({
+    message: z.string().meta({
+      description: "Error message.",
+      examples: ["Video not found."],
+    }),
+  })
+  .meta({
+    description: "Returned when the requested resource does not exist.",
+  });
+
 export const errorResponseSchema = z.object({
   message: z.string().meta({
     description: "Error message.",

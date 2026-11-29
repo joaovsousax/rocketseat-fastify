@@ -9,7 +9,7 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod";
-import { transcriptionRoutes } from "./routes/transcriptions";
+import { videoRoutes } from "./routes/videos";
 import { UserPayload } from "./types/fastify";
 
 type DatabaseErrorCause = Error & {
@@ -101,7 +101,7 @@ async function start() {
         openapi: "3.1.0",
         info: {
           title: "Videos API",
-          description: "API for managing YouTube video transcriptions.",
+          description: "API for managing YouTube videos.",
           version: "1.0.0",
         },
         servers: [
@@ -109,8 +109,8 @@ async function start() {
         ],
         tags: [
           {
-            name: "Transcriptions",
-            description: "Create and list video transcriptions.",
+            name: "Videos",
+            description: "Create and list videos.",
           },
         ],
       },
@@ -124,7 +124,7 @@ async function start() {
       },
     });
 
-    await app.register(transcriptionRoutes);
+    await app.register(videoRoutes);
 
     await app.listen({ port: 3333, host: "0.0.0.0" });
   } catch (error) {

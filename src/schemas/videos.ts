@@ -1,22 +1,20 @@
 import { z } from "zod";
 
-export const createTranscriptionBodySchema = z.object({
+export const createVideoBodySchema = z.object({
   url: z.url().meta({
-    description: "URL of the YouTube video to be transcribed.",
+    description: "URL of the YouTube video to be registered.",
     examples: ["https://www.youtube.com/watch?v=dQw4w9WgXcQ"],
   }),
 });
 
-export type CreateTranscriptionBody = z.infer<
-  typeof createTranscriptionBodySchema
->;
+export type CreateVideoBody = z.infer<typeof createVideoBodySchema>;
 
-export const transcriptionSchema = z.object({
+export const legacyVideoSchema = z.object({
   id: z.string().meta({
-    description: "Unique identifier of the transcription.",
+    description: "Unique identifier of the video.",
   }),
   createdBy: z.string().meta({
-    description: "Identifier of the user who created the transcription.",
+    description: "Identifier of the user who created the video.",
   }),
   createdAt: z.date().meta({
     description: "Creation date and time (ISO 8601).",
@@ -25,7 +23,7 @@ export const transcriptionSchema = z.object({
     description: "Last update date and time (ISO 8601).",
   }),
   content: z.string().meta({
-    description: "Transcribed text content.",
+    description: "Video content.",
   }),
   youtubeUrl: z.url().meta({
     description: "Original YouTube URL.",
@@ -35,7 +33,7 @@ export const transcriptionSchema = z.object({
   }),
 });
 
-export const videoTranscriptionSchema = transcriptionSchema
+export const videoSchema = legacyVideoSchema
   .omit({ youtubeUrl: true, youtubeId: true })
   .extend({
     videoUrl: z.url().meta({
@@ -46,22 +44,34 @@ export const videoTranscriptionSchema = transcriptionSchema
     }),
   });
 
-export const listTranscriptionsResponseSchema = z
-  .array(transcriptionSchema)
+export const listLegacyVideosResponseSchema = z
+  .array(legacyVideoSchema)
   .meta({
-    description: "Transcriptions ordered by creation date, newest first.",
+    description: "Videos ordered by creation date, newest first.",
   });
 
-export const listVideoTranscriptionsResponseSchema = z
-  .array(videoTranscriptionSchema)
-  .meta({
-    description: "Transcriptions ordered by creation date, newest first.",
-  });
+export const listVideosResponseSchema = z.array(videoSchema).meta({
+  description: "Videos ordered by creation date, newest first.",
+});
 
-export const createTranscriptionResponseSchema = z
-  .object({
-    message: z.literal("Transcription created successfully.").meta({
-      description: "Confirmation message.",
-    }),
-  })
-  .meta({ description: "Transcription created successfully." });
+export const createLegacyVideoResponseSchema = legacyVideoSchema.meta({
+  description: "Created video (v1 contract).",
+});
+
+export const createVideoResponseSchema = videoSchema.meta({
+  description: "Created video (v2 contract).",
+});
+
+export const videoParamsSchema = z.object({
+  id: z.string().min(1).meta({
+    description: "Unique identifier of the video.",
+  }),
+});
+
+export const legacyVideoResponseSchema = legacyVideoSchema.meta({
+  description: "A single video (v1 contract).",
+});
+
+export const videoResponseSchema = videoSchema.meta({
+  description: "A single video (v2 contract).",
+});

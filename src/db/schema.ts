@@ -1,6 +1,6 @@
 import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-export const transcriptions = pgTable("transcriptions", {
+export const videos = pgTable("videos", {
   id: text("id").primaryKey(),
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
@@ -12,4 +12,4 @@ export const transcriptions = pgTable("transcriptions", {
   youtubeId: text("youtube_id").notNull(),
 });
 
-export type TranscriptionRow = typeof transcriptions.$inferSelect;
+export type VideoRow = typeof videos.$inferSelect;
