@@ -22,9 +22,6 @@ export const legacyVideoSchema = z.object({
   updatedAt: z.date().meta({
     description: "Last update date and time (ISO 8601).",
   }),
-  content: z.string().meta({
-    description: "Video content.",
-  }),
   youtubeUrl: z.url().meta({
     description: "Original YouTube URL.",
   }),

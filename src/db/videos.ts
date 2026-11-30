@@ -5,7 +5,7 @@ import { videos, type VideoRow } from "./schema";
 
 type BaseVideo = Pick<
   VideoRow,
-  "id" | "createdBy" | "createdAt" | "updatedAt" | "content"
+  "id" | "createdBy" | "createdAt" | "updatedAt"
 >;
 
 export type LegacyVideo = BaseVideo &
@@ -31,7 +31,6 @@ export async function createVideo(
       createdBy: userId,
       createdAt: now,
       updatedAt: now,
-      content: "Fake video content",
       youtubeUrl: videoUrl,
       youtubeId: videoId,
       videoUrl,
@@ -52,7 +51,6 @@ export async function getLegacyVideos(): Promise<LegacyVideo[]> {
       createdBy: videos.createdBy,
       createdAt: videos.createdAt,
       updatedAt: videos.updatedAt,
-      content: videos.content,
       youtubeUrl: videos.youtubeUrl,
       youtubeId: videos.youtubeId,
     })
@@ -70,7 +68,6 @@ export async function getVideos(): Promise<Video[]> {
       createdBy: videos.createdBy,
       createdAt: videos.createdAt,
       updatedAt: videos.updatedAt,
-      content: videos.content,
       videoUrl: videos.videoUrl,
       videoId: videos.videoId,
     })
@@ -90,7 +87,6 @@ export async function getLegacyVideoById(
       createdBy: videos.createdBy,
       createdAt: videos.createdAt,
       updatedAt: videos.updatedAt,
-      content: videos.content,
       youtubeUrl: videos.youtubeUrl,
       youtubeId: videos.youtubeId,
     })
@@ -113,7 +109,6 @@ export async function getVideoById(
       createdBy: videos.createdBy,
       createdAt: videos.createdAt,
       updatedAt: videos.updatedAt,
-      content: videos.content,
       videoUrl: videos.videoUrl,
       videoId: videos.videoId,
     })

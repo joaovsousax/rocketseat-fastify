@@ -82,7 +82,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["Videos"],
         summary: "Create video",
         description:
-          "Creates a video from the given URL and returns the created video. The video content is currently mocked.",
+          "Creates a video from the given URL and returns the created video.",
         operationId: "createLegacyVideo",
         body: createVideoBodySchema,
         response: {
@@ -104,7 +104,6 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         createdBy: video.createdBy,
         createdAt: video.createdAt,
         updatedAt: video.updatedAt,
-        content: video.content,
         youtubeUrl: video.youtubeUrl,
         youtubeId: video.youtubeId,
       });
@@ -169,7 +168,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["Videos"],
         summary: "Create video (v2)",
         description:
-          "Creates a video from the given URL and returns the created video. The video content is currently mocked.",
+          "Creates a video from the given URL and returns the created video.",
         operationId: "createVideo",
         body: createVideoBodySchema,
         response: {
@@ -191,7 +190,6 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         createdBy: video.createdBy,
         createdAt: video.createdAt,
         updatedAt: video.updatedAt,
-        content: video.content,
         videoUrl: video.videoUrl,
         videoId: video.videoId,
       });
