@@ -1,4 +1,5 @@
 import "fastify";
+import type { VideoTranscriber } from "../ai/transcriber";
 
 export interface UserPayload {
   id: string;
@@ -7,6 +8,10 @@ export interface UserPayload {
 }
 
 declare module "fastify" {
+  interface FastifyInstance {
+    transcriber: VideoTranscriber;
+  }
+
   interface FastifyRequest {
     user: UserPayload;
   }

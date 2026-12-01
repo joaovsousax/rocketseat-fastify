@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "video_transcriptions_active_video_id_idx" ON "video_transcriptions" USING btree ("video_id") WHERE "video_transcriptions"."deleted_at" is null;
