@@ -4,6 +4,11 @@
     "lib": ["ES2023"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "paths": {
+      "@features/*": ["./src/features/*"],
+      "@shared/*": ["./src/modules/shared/*"],
+      "*": ["./*"]
+    },
     "rootDir": "./src",
     "outDir": "./dist",
     "strict": true,

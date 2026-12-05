@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { db } from "./index";
-import { videoChapters, type VideoChapterRow } from "./schema";
+import { db } from "@shared/db/index";
+import { videoChapters, type VideoChapterRow } from "./table";
 
 type ChaptersProjection = Pick<
   VideoChapterRow,

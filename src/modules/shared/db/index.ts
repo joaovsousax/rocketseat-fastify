@@ -1,4 +1,4 @@
-import "../env";
+import "@shared/env";
 
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";

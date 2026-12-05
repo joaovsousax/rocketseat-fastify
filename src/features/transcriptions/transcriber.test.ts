@@ -78,7 +78,7 @@ describe("createMastraTranscriber", () => {
     assert.match(messages, /Transcrição bruta/);
     assert.match(messages, /objetiva e clara/);
     assert.match(messages, /Markdown/);
-    assert.match(messages, new RegExp(RAW_TRANSCRIPT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.ok(messages.includes(JSON.stringify(RAW_TRANSCRIPT).slice(1, -1)));
   });
 
   it("fails with a clear message when GROQ_API_KEY is missing", async () => {

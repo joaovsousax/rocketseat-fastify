@@ -1,4 +1,4 @@
-import type { VideoChapterGenerator } from "../../src/ai/chapter-generator";
+import type { VideoChapterGenerator } from "@features/chapters/chapter-generator";
 
 const DEFAULT_CONTENT = "00:00 Introdução\n02:00 Conteúdo principal";
 

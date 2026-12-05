@@ -1,5 +1,5 @@
 import { defineConfig } from "drizzle-kit";
-import "./src/env";
+import "./src/modules/shared/env";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -8,7 +8,7 @@ if (!connectionString) {
 }
 
 export default defineConfig({
-  schema: "./src/db/schema.ts",
+  schema: "./src/modules/shared/db/schema.ts",
   out: "./migrations",
   dialect: "postgresql",
   dbCredentials: {

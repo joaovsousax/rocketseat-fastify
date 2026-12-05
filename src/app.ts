@@ -1,4 +1,4 @@
-import "./env";
+import "@shared/env";
 
 import swagger from "@fastify/swagger";
 import { DrizzleError, DrizzleQueryError } from "drizzle-orm";
@@ -12,12 +12,15 @@ import {
 import {
   createMastraChapterGenerator,
   type VideoChapterGenerator,
-} from "./ai/chapter-generator";
-import { createMastraTranscriber, type VideoTranscriber } from "./ai/transcriber";
-import { videoChapterRoutes } from "./routes/video-chapters";
-import { videoTranscriptionRoutes } from "./routes/video-transcriptions";
-import { videoRoutes } from "./routes/videos";
-import { UserPayload } from "./types/fastify";
+} from "@features/chapters/chapter-generator";
+import { videoChapterRoutes } from "@features/chapters/routes";
+import {
+  createMastraTranscriber,
+  type VideoTranscriber,
+} from "@features/transcriptions/transcriber";
+import { videoTranscriptionRoutes } from "@features/transcriptions/routes";
+import { videoRoutes } from "@features/videos/routes";
+import { UserPayload } from "@shared/types/fastify";
 
 type DatabaseErrorCause = Error & {
   code?: string;

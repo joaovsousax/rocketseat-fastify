@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { db } from "./index";
-import { videos, type VideoRow } from "./schema";
+import { db } from "@shared/db/index";
+import { videos, type VideoRow } from "./table";
 
 type BaseVideo = Pick<
   VideoRow,

@@ -1,16 +1,16 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import {
+  errorResponseSchema,
+  notFoundResponseSchema,
+  validationErrorResponseSchema,
+} from "@shared/utils/http-schema";
+import {
   createVideo,
   getLegacyVideoById,
   getLegacyVideos,
   getVideoById,
   getVideos,
-} from "../db/videos";
-import {
-  errorResponseSchema,
-  notFoundResponseSchema,
-  validationErrorResponseSchema,
-} from "../schemas/http";
+} from "./repository";
 import {
   createLegacyVideoResponseSchema,
   createVideoBodySchema,
@@ -20,8 +20,8 @@ import {
   listVideosResponseSchema,
   videoParamsSchema,
   videoResponseSchema,
-} from "../schemas/videos";
-import { extractVideoId } from "../utils/youtube";
+} from "./schema";
+import { extractVideoId } from "./youtube";
 
 export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(

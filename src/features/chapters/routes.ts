@@ -2,21 +2,21 @@ import { DrizzleQueryError } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
-  createChapters,
-  deleteChapters,
-  getChaptersByVideoId,
-} from "../db/video-chapters";
-import { getVideoById } from "../db/videos";
-import {
   errorResponseSchema,
   notFoundResponseSchema,
   validationErrorResponseSchema,
-} from "../schemas/http";
+} from "@shared/utils/http-schema";
+import { getVideoById } from "@features/videos/repository";
+import { videoParamsSchema } from "@features/videos/schema";
+import {
+  createChapters,
+  deleteChapters,
+  getChaptersByVideoId,
+} from "./repository";
 import {
   conflictResponseSchema,
   videoChaptersResponseSchema,
-} from "../schemas/video-chapters";
-import { videoParamsSchema } from "../schemas/videos";
+} from "./schema";
 
 const CONFLICT_MESSAGE = "Video already has chapters.";
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
-import { closeDb, db } from "../../src/db/index";
+import { closeDb, db } from "@shared/db/index";
 import {
   videos,
   videoChapters,
@@ -11,7 +11,7 @@ import {
   type VideoRow,
   type VideoChapterRow,
   type VideoTranscriptionRow,
-} from "../../src/db/schema";
+} from "@shared/db/schema";
 
 let prepared = false;
 

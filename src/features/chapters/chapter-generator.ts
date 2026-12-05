@@ -6,7 +6,7 @@ import {
   createYoutubeTranscriptTool,
   formatTimestamp,
   type TranscriptFetcher,
-} from "./tools/youtube-transcript";
+} from "@shared/mastra/youtube-transcript";
 
 const CHAPTER_GENERATOR_AGENT_KEY = "videoChapterGenerator";
 const CHAPTER_MODEL = "openai/gpt-oss-20b";

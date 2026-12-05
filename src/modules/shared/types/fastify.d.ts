@@ -1,6 +1,6 @@
 import "fastify";
-import type { VideoChapterGenerator } from "../ai/chapter-generator";
-import type { VideoTranscriber } from "../ai/transcriber";
+import type { VideoChapterGenerator } from "@features/chapters/chapter-generator";
+import type { VideoTranscriber } from "@features/transcriptions/transcriber";
 
 export interface UserPayload {
   id: string;

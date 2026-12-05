@@ -1,7 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { db } from "./index";
-import { videoTranscriptions, type VideoTranscriptionRow } from "./schema";
+import { db } from "@shared/db/index";
+import {
+  videoTranscriptions,
+  type VideoTranscriptionRow,
+} from "./table";
 
 type TranscriptionProjection = Pick<
   VideoTranscriptionRow,

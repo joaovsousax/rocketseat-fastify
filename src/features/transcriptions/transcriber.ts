@@ -5,7 +5,7 @@ import { Mastra } from "@mastra/core/mastra";
 import {
   createYoutubeTranscriptTool,
   type TranscriptFetcher,
-} from "./tools/youtube-transcript";
+} from "@shared/mastra/youtube-transcript";
 
 const TRANSCRIPTION_AGENT_KEY = "videoTranscriber";
 const TRANSCRIPTION_MODEL = "openai/gpt-oss-20b";

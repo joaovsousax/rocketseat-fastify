@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../src/app";
-import { getTranscriptionByVideoId } from "../../src/db/video-transcriptions";
+import { getTranscriptionByVideoId } from "@features/transcriptions/repository";
 import {
   closeTestDatabase,
   insertVideo,
