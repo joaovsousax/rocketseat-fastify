@@ -36,6 +36,20 @@
       "when": 1796142035939,
       "tag": "0004_redundant_red_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796479841430,
+      "tag": "0005_add_video_chapters",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796480569478,
+      "tag": "0006_chapters_as_text",
+      "breakpoints": true
     }
   ]
 }

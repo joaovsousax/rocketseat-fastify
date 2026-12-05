@@ -38,7 +38,7 @@ export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ["Transcriptions"],
         summary: "Generate a transcription for a video",
         description:
-          "Uses a Mastra agent backed by OpenAI gpt-4o-mini to transcribe the video URL into Brazilian Portuguese and stores the result. A video can have only one active transcription.",
+          "Fetches the ready YouTube transcript with a Mastra tool and uses Groq openai/gpt-oss-20b to structure it into clear Brazilian Portuguese Markdown. A video can have only one active transcription.",
         operationId: "createVideoTranscription",
         params: videoParamsSchema,
         response: {

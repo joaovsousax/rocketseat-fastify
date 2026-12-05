@@ -6,8 +6,10 @@ import postgres from "postgres";
 import { closeDb, db } from "../../src/db/index";
 import {
   videos,
+  videoChapters,
   videoTranscriptions,
   type VideoRow,
+  type VideoChapterRow,
   type VideoTranscriptionRow,
 } from "../../src/db/schema";
 
@@ -71,7 +73,7 @@ export async function prepareTestDatabase() {
 
 export async function resetTestDatabase() {
   await db.execute(
-    sql`TRUNCATE TABLE video_transcriptions, videos RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE video_chapters, video_transcriptions, videos RESTART IDENTITY CASCADE`,
   );
 }
 
@@ -120,6 +122,30 @@ export async function insertVideoTranscription(
     .returning();
 
   return transcription!;
+}
+
+export async function insertVideoChapters(
+  videoId: string,
+  overrides: Partial<VideoChapterRow> = {},
+): Promise<VideoChapterRow> {
+  const now = new Date();
+
+  const values: VideoChapterRow = {
+    id: `test-${randomUUID()}`,
+    videoId,
+    content: "00:00 Introdução\n01:00 Desenvolvimento",
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    ...overrides,
+  };
+
+  const [chapters] = await db
+    .insert(videoChapters)
+    .values(values)
+    .returning();
+
+  return chapters!;
 }
 
 export async function closeTestDatabase() {

@@ -1,4 +1,5 @@
 import "fastify";
+import type { VideoChapterGenerator } from "../ai/chapter-generator";
 import type { VideoTranscriber } from "../ai/transcriber";
 
 export interface UserPayload {
@@ -10,6 +11,7 @@ export interface UserPayload {
 declare module "fastify" {
   interface FastifyInstance {
     transcriber: VideoTranscriber;
+    chapterGenerator: VideoChapterGenerator;
   }
 
   interface FastifyRequest {

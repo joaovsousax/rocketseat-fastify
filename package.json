@@ -19,7 +19,7 @@
     "test:coverage": "node --import tsx --import ./tests/helpers/test-env.ts --test --test-concurrency=1 --experimental-test-coverage \"src/**/*.test.ts\" \"tests/**/*.test.ts\""
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.126",
+    "@ai-sdk/groq": "^4.0.89",
     "@fastify/swagger": "^9.9.5",
     "@mastra/core": "^1.86.0",
     "@scalar/fastify-api-reference": "^1.84.0",
@@ -29,6 +29,7 @@
     "fastify-type-provider-zod": "^7.0.0",
     "nanoid": "^6.0.2",
     "postgres": "^4.1.1",
+    "youtube-transcript": "^1.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

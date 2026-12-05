@@ -1,6 +1,6 @@
 import type { VideoTranscriber } from "../../src/ai/transcriber";
 
-/** Transcriber determinístico para testes: não faz chamadas à OpenAI. */
+/** Transcriber determinístico para testes: não busca legendas nem chama a Groq. */
 export function createFakeTranscriber(content = "Transcrição de teste em pt-BR.") {
   const calls: string[] = [];
 

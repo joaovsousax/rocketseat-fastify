@@ -9,7 +9,12 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod";
+import {
+  createMastraChapterGenerator,
+  type VideoChapterGenerator,
+} from "./ai/chapter-generator";
 import { createMastraTranscriber, type VideoTranscriber } from "./ai/transcriber";
+import { videoChapterRoutes } from "./routes/video-chapters";
 import { videoTranscriptionRoutes } from "./routes/video-transcriptions";
 import { videoRoutes } from "./routes/videos";
 import { UserPayload } from "./types/fastify";
@@ -26,6 +31,7 @@ type BuildAppOptions = {
   logger?: boolean;
   registerDocs?: boolean;
   transcriber?: VideoTranscriber;
+  chapterGenerator?: VideoChapterGenerator;
 };
 
 function mapDatabaseErrorCause(error: Error) {
@@ -50,6 +56,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
     logger = true,
     registerDocs = true,
     transcriber = createMastraTranscriber(),
+    chapterGenerator = createMastraChapterGenerator(),
   } = options;
 
   const app = fastify({ logger });
@@ -104,6 +111,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   );
 
   app.decorate("transcriber", transcriber);
+  app.decorate("chapterGenerator", chapterGenerator);
   app.decorateRequest("user", null as unknown as UserPayload);
 
   app.addHook("onRequest", async (request) => {
@@ -135,6 +143,10 @@ export async function buildApp(options: BuildAppOptions = {}) {
             name: "Transcriptions",
             description: "Generate, read and delete video transcriptions.",
           },
+          {
+            name: "Chapters",
+            description: "Generate, list and delete video chapters.",
+          },
         ],
       },
       transform: jsonSchemaTransform,
@@ -150,6 +162,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   await app.register(videoRoutes);
   await app.register(videoTranscriptionRoutes);
+  await app.register(videoChapterRoutes);
 
   return app;
 }

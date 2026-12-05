@@ -13,9 +13,11 @@ Ao adicionar ou alterar endpoints, defina os schemas de `body`, `querystring`, `
 
 ## Transcrições de vídeos
 
-A geração de transcrições usa um agente gerenciado pelo Mastra, com o modelo `gpt-4o-mini` da OpenAI. O agente recebe a URL do vídeo e devolve a transcrição em pt-BR, que é persistida na tabela `video_transcriptions`.
+A geração de transcrições usa uma tool do Mastra baseada em `youtube-transcript` para buscar a legenda já pronta do vídeo e, em seguida, um agente com o modelo `openai/gpt-oss-20b` da Groq para estruturar esse texto em pt-BR de forma objetiva e clara. O conteúdo é devolvido em **Markdown** (títulos com `#`, seções com `##` e tópicos com `-`), sem gerar arquivo, e persistido na tabela `video_transcriptions`.
 
-Configure `OPENAI_API_KEY` no `.env` (veja `.env.example`) antes de gerar uma transcrição.
+Configure `GROQ_API_KEY` no `.env` (veja `.env.example`) antes de gerar uma transcrição. A chave pode ser criada gratuitamente no [Groq Console](https://console.groq.com/keys).
+
+> **Requisito:** o vídeo precisa ser do YouTube e ter legendas disponíveis. A biblioteca `youtube-transcript` usa uma API não oficial do YouTube, então vídeos sem legenda ou bloqueios temporários podem falhar.
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
@@ -25,7 +27,29 @@ Configure `OPENAI_API_KEY` no `.env` (veja `.env.example`) antes de gerar uma tr
 
 A unicidade é garantida também no banco por um índice único parcial em `video_id` para registros com `deleted_at IS NULL`.
 
-> **Observação:** `gpt-4o-mini` é um modelo de texto: ele recebe a URL e gera o texto conforme as instruções do agente. Uma transcrição de áudio real exigiria envio do áudio do vídeo a um modelo de speech-to-text (por exemplo, `gpt-4o-mini-transcribe`).
+> **Observação:** a tool entrega a transcrição pronta ao modelo; a Groq não faz speech-to-text. Ela apenas organiza o texto em seções e tópicos, corrigindo pontuação e repetições sem inventar informações. Para gerar legendas de um áudio sem legenda existente, seria necessário enviar o áudio a um modelo de speech-to-text (por exemplo, `whisper-large-v3-turbo` da própria Groq).
+
+## Capítulos de vídeos
+
+A geração de capítulos também usa a tool baseada em `youtube-transcript`, mas aproveita as marcações de tempo da legenda. O texto com os tempos é enviado ao modelo `openai/gpt-oss-20b` da Groq, que identifica os temas do vídeo e devolve os capítulos em **texto puro**, um por linha, seguindo o tempo de reprodução do player (como os capítulos do YouTube):
+
+```text
+00:00 Introdução
+15:00 Novo tópico
+25:00 Encerramento
+```
+
+Cada linha usa o formato `MM:SS Título` e, em vídeos com uma hora ou mais, `HH:MM:SS Título`. O primeiro capítulo sempre começa em `00:00` e os tempos ficam em ordem crescente. Os capítulos são persistidos na tabela `video_chapters` como texto.
+
+Assim como nas transcrições, cada vídeo pode ter apenas um conjunto de capítulos ativo. A geração retorna `409` quando já existem capítulos ativos, e o `DELETE` faz soft delete para permitir uma nova geração.
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `POST` | `/api/v1/videos/:id/chapters` | Gera e salva os capítulos. Retorna `404` se o vídeo não existe e `409` se ele já possui capítulos ativos. |
+| `GET` | `/api/v1/videos/:id/chapters` | Lista os capítulos ativos do vídeo (`404` quando não existem). |
+| `DELETE` | `/api/v1/videos/:id/chapters` | Faz soft delete dos capítulos (`204`), permitindo gerar novos depois. |
+
+A unicidade também é garantida no banco por um índice único parcial em `video_id` para registros com `deleted_at IS NULL`.
 
 ## Testes
 
