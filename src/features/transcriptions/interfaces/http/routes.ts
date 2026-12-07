@@ -10,13 +10,23 @@ import {
   conflictResponseSchema,
   videoTranscriptionResponseSchema,
 } from "../../schema";
-import { TranscriptionsController } from "./controller";
+import { CreateVideoTranscriptionHandler } from "./handlers/create-video-transcription-handler";
+import { DeleteVideoTranscriptionHandler } from "./handlers/delete-video-transcription-handler";
+import { GetVideoTranscriptionHandler } from "./handlers/get-video-transcription-handler";
 
 export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
-  const controller = new TranscriptionsController({
+  const createVideoTranscriptionHandler = new CreateVideoTranscriptionHandler({
     videosRepository: app.videosRepository,
     transcriptionsRepository: app.transcriptionsRepository,
     transcriber: app.transcriber,
+  });
+  const getVideoTranscriptionHandler = new GetVideoTranscriptionHandler({
+    videosRepository: app.videosRepository,
+    transcriptionsRepository: app.transcriptionsRepository,
+  });
+  const deleteVideoTranscriptionHandler = new DeleteVideoTranscriptionHandler({
+    videosRepository: app.videosRepository,
+    transcriptionsRepository: app.transcriptionsRepository,
   });
 
   app.post(
@@ -38,7 +48,7 @@ export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.create.bind(controller),
+    createVideoTranscriptionHandler.handle.bind(createVideoTranscriptionHandler),
   );
 
   app.get(
@@ -59,7 +69,7 @@ export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.getByVideoId.bind(controller),
+    getVideoTranscriptionHandler.handle.bind(getVideoTranscriptionHandler),
   );
 
   app.delete(
@@ -80,6 +90,6 @@ export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.delete.bind(controller),
+    deleteVideoTranscriptionHandler.handle.bind(deleteVideoTranscriptionHandler),
   );
 };

@@ -11,19 +11,23 @@ import {
   videoParamsSchema,
   videoResponseSchema,
 } from "../../schema";
-import { VideosController } from "./controller";
+import { CreateVideoHandler } from "./handlers/create-video-handler";
+import { GetVideoByIdHandler } from "./handlers/get-video-by-id-handler";
+import { ListVideosHandler } from "./handlers/list-videos-handler";
 
 export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
-  const controller = new VideosController(app.videosRepository);
+  const listVideosHandler = new ListVideosHandler(app.videosRepository);
+  const getVideoByIdHandler = new GetVideoByIdHandler(app.videosRepository);
+  const createVideoHandler = new CreateVideoHandler(app.videosRepository);
 
   app.get(
     "/api/v2/video",
     {
       schema: {
         tags: ["Videos"],
-        summary: "List videos (v2)",
+        summary: "List videos",
         description:
-          "Returns all videos ordered by creation date, newest first. Exposes the video URL and ID fields.",
+          "Returns all videos ordered by creation date, newest first.",
         operationId: "listVideos",
         response: {
           200: listVideosResponseSchema,
@@ -31,7 +35,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.list.bind(controller),
+    listVideosHandler.handle.bind(listVideosHandler),
   );
 
   app.get(
@@ -39,9 +43,8 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         tags: ["Videos"],
-        summary: "Get video by ID (v2)",
-        description:
-          "Returns a single video by ID. Exposes the video URL and ID fields.",
+        summary: "Get video by ID",
+        description: "Returns a single video by ID.",
         operationId: "getVideo",
         params: videoParamsSchema,
         response: {
@@ -52,7 +55,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.getById.bind(controller),
+    getVideoByIdHandler.handle.bind(getVideoByIdHandler),
   );
 
   app.post(
@@ -60,7 +63,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         tags: ["Videos"],
-        summary: "Create video (v2)",
+        summary: "Create video",
         description:
           "Creates a video from the given URL and returns the created video.",
         operationId: "createVideo",
@@ -72,6 +75,6 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.create.bind(controller),
+    createVideoHandler.handle.bind(createVideoHandler),
   );
 };

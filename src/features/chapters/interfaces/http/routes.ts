@@ -10,13 +10,23 @@ import {
   conflictResponseSchema,
   videoChaptersResponseSchema,
 } from "../../schema";
-import { ChaptersController } from "./controller";
+import { CreateVideoChaptersHandler } from "./handlers/create-video-chapters-handler";
+import { DeleteVideoChaptersHandler } from "./handlers/delete-video-chapters-handler";
+import { GetVideoChaptersHandler } from "./handlers/get-video-chapters-handler";
 
 export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
-  const controller = new ChaptersController({
+  const createVideoChaptersHandler = new CreateVideoChaptersHandler({
     videosRepository: app.videosRepository,
     chaptersRepository: app.chaptersRepository,
     chapterGenerator: app.chapterGenerator,
+  });
+  const getVideoChaptersHandler = new GetVideoChaptersHandler({
+    videosRepository: app.videosRepository,
+    chaptersRepository: app.chaptersRepository,
+  });
+  const deleteVideoChaptersHandler = new DeleteVideoChaptersHandler({
+    videosRepository: app.videosRepository,
+    chaptersRepository: app.chaptersRepository,
   });
 
   app.post(
@@ -38,7 +48,7 @@ export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.create.bind(controller),
+    createVideoChaptersHandler.handle.bind(createVideoChaptersHandler),
   );
 
   app.get(
@@ -59,7 +69,7 @@ export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.getByVideoId.bind(controller),
+    getVideoChaptersHandler.handle.bind(getVideoChaptersHandler),
   );
 
   app.delete(
@@ -80,6 +90,6 @@ export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    controller.delete.bind(controller),
+    deleteVideoChaptersHandler.handle.bind(deleteVideoChaptersHandler),
   );
 };
