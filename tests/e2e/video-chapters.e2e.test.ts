@@ -41,7 +41,7 @@ describe("Video chapters flow (E2E)", () => {
   it("creates a video, generates its chapters, lists and deletes them", async () => {
     const createVideoResponse = await app.inject({
       method: "POST",
-      url: "/api/v1/video",
+      url: "/api/v2/video",
       payload: { url: VIDEO_URL },
     });
 

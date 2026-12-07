@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   createVideoBodySchema,
-  legacyVideoSchema,
   videoParamsSchema,
   videoSchema,
 } from "./schema";
@@ -49,17 +48,7 @@ describe("video response schemas", () => {
     updatedAt: new Date("2024-01-01T00:00:00.000Z"),
   };
 
-  it("parses the legacy (v1) contract", () => {
-    const parsed = legacyVideoSchema.parse({
-      ...baseVideo,
-      youtubeUrl: VIDEO_URL,
-      youtubeId: "dQw4w9WgXcQ",
-    });
-
-    assert.equal(parsed.youtubeId, "dQw4w9WgXcQ");
-  });
-
-  it("parses the v2 contract", () => {
+  it("parses the video contract", () => {
     const parsed = videoSchema.parse({
       ...baseVideo,
       videoUrl: VIDEO_URL,
@@ -69,15 +58,7 @@ describe("video response schemas", () => {
     assert.equal(parsed.videoId, "dQw4w9WgXcQ");
   });
 
-  it("rejects invalid URLs in both contracts", () => {
-    assert.throws(() =>
-      legacyVideoSchema.parse({
-        ...baseVideo,
-        youtubeUrl: "not-a-url",
-        youtubeId: "dQw4w9WgXcQ",
-      }),
-    );
-
+  it("rejects invalid URLs", () => {
     assert.throws(() =>
       videoSchema.parse({
         ...baseVideo,

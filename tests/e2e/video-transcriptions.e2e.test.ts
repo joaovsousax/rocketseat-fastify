@@ -39,7 +39,7 @@ describe("Video transcriptions flow (E2E)", () => {
   it("creates a video, generates its transcription, reads and deletes it", async () => {
     const createVideoResponse = await app.inject({
       method: "POST",
-      url: "/api/v1/video",
+      url: "/api/v2/video",
       payload: { url: VIDEO_URL },
     });
 

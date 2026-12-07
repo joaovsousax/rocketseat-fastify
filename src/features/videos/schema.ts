@@ -9,7 +9,7 @@ export const createVideoBodySchema = z.object({
 
 export type CreateVideoBody = z.infer<typeof createVideoBodySchema>;
 
-export const legacyVideoSchema = z.object({
+export const videoSchema = z.object({
   id: z.string().meta({
     description: "Unique identifier of the video.",
   }),
@@ -22,41 +22,20 @@ export const legacyVideoSchema = z.object({
   updatedAt: z.date().meta({
     description: "Last update date and time (ISO 8601).",
   }),
-  youtubeUrl: z.url().meta({
-    description: "Original YouTube URL.",
+  videoUrl: z.url().meta({
+    description: "Original video URL.",
   }),
-  youtubeId: z.string().meta({
-    description: "YouTube video identifier extracted from the URL.",
+  videoId: z.string().meta({
+    description: "Video identifier extracted from the URL.",
   }),
 });
-
-export const videoSchema = legacyVideoSchema
-  .omit({ youtubeUrl: true, youtubeId: true })
-  .extend({
-    videoUrl: z.url().meta({
-      description: "Original video URL.",
-    }),
-    videoId: z.string().meta({
-      description: "Video identifier extracted from the URL.",
-    }),
-  });
-
-export const listLegacyVideosResponseSchema = z
-  .array(legacyVideoSchema)
-  .meta({
-    description: "Videos ordered by creation date, newest first.",
-  });
 
 export const listVideosResponseSchema = z.array(videoSchema).meta({
   description: "Videos ordered by creation date, newest first.",
 });
 
-export const createLegacyVideoResponseSchema = legacyVideoSchema.meta({
-  description: "Created video (v1 contract).",
-});
-
 export const createVideoResponseSchema = videoSchema.meta({
-  description: "Created video (v2 contract).",
+  description: "Created video.",
 });
 
 export const videoParamsSchema = z.object({
@@ -65,10 +44,6 @@ export const videoParamsSchema = z.object({
   }),
 });
 
-export const legacyVideoResponseSchema = legacyVideoSchema.meta({
-  description: "A single video (v1 contract).",
-});
-
 export const videoResponseSchema = videoSchema.meta({
-  description: "A single video (v2 contract).",
+  description: "A single video.",
 });

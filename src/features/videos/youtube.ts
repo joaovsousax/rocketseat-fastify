@@ -10,6 +10,3 @@ export function extractVideoId(url: string): string {
 
   return url;
 }
-
-/** @deprecated Use `extractVideoId` instead. */
-export const extractYoutubeId = extractVideoId;

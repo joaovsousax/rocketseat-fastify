@@ -81,17 +81,14 @@ export async function insertVideo(
   overrides: Partial<VideoRow> = {},
 ): Promise<VideoRow> {
   const now = new Date();
-  const youtubeUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
   const values: VideoRow = {
     id: `test-${randomUUID()}`,
     createdBy: "test-user-id",
     createdAt: now,
     updatedAt: now,
-    videoUrl: youtubeUrl,
+    videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     videoId: "dQw4w9WgXcQ",
-    youtubeUrl,
-    youtubeId: "dQw4w9WgXcQ",
     ...overrides,
   };
 

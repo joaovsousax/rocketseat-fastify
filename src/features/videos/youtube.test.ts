@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { extractVideoId, extractYoutubeId } from "./youtube";
+import { extractVideoId } from "./youtube";
 
 const VIDEO_ID = "dQw4w9WgXcQ";
 
@@ -37,13 +37,5 @@ describe("extractVideoId", () => {
     const url = "https://youtu.be/too-short";
 
     assert.equal(extractVideoId(url), url);
-  });
-
-  it("keeps the deprecated extractYoutubeId alias working", () => {
-    assert.equal(extractYoutubeId, extractVideoId);
-    assert.equal(
-      extractYoutubeId(`https://youtu.be/${VIDEO_ID}`),
-      VIDEO_ID,
-    );
   });
 });

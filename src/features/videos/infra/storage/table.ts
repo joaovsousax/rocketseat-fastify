@@ -7,8 +7,6 @@ export const videos = pgTable("videos", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   videoUrl: text("video_url").notNull(),
   videoId: text("video_id").notNull(),
-  youtubeUrl: text("youtube_url").notNull(),
-  youtubeId: text("youtube_id").notNull(),
 });
 
 export type VideoRow = typeof videos.$inferSelect;
