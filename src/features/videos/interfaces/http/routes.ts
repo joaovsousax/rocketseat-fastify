@@ -5,13 +5,6 @@ import {
   validationErrorResponseSchema,
 } from "@shared/utils/http-schema";
 import {
-  createVideo,
-  getLegacyVideoById,
-  getLegacyVideos,
-  getVideoById,
-  getVideos,
-} from "./repository";
-import {
   createLegacyVideoResponseSchema,
   createVideoBodySchema,
   createVideoResponseSchema,
@@ -20,10 +13,12 @@ import {
   listVideosResponseSchema,
   videoParamsSchema,
   videoResponseSchema,
-} from "./schema";
-import { extractVideoId } from "./youtube";
+} from "../../schema";
+import { VideosController } from "./controller";
 
 export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
+  const controller = new VideosController(app.videosRepository);
+
   app.get(
     "/api/v1/video",
     {
@@ -39,9 +34,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async () => {
-      return getLegacyVideos();
-    },
+    controller.listLegacy.bind(controller),
   );
 
   app.get(
@@ -62,17 +55,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { id } = request.params;
-
-      const video = await getLegacyVideoById(id);
-
-      if (!video) {
-        return reply.status(404).send({ message: "Video not found." });
-      }
-
-      return video;
-    },
+    controller.getLegacyById.bind(controller),
   );
 
   app.post(
@@ -92,22 +75,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { url } = request.body;
-
-      const videoId = extractVideoId(url);
-
-      const video = await createVideo(url, videoId, request.user.id);
-
-      return reply.status(201).send({
-        id: video.id,
-        createdBy: video.createdBy,
-        createdAt: video.createdAt,
-        updatedAt: video.updatedAt,
-        youtubeUrl: video.youtubeUrl,
-        youtubeId: video.youtubeId,
-      });
-    },
+    controller.createLegacy.bind(controller),
   );
 
   app.get(
@@ -125,9 +93,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async () => {
-      return getVideos();
-    },
+    controller.list.bind(controller),
   );
 
   app.get(
@@ -148,17 +114,7 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { id } = request.params;
-
-      const video = await getVideoById(id);
-
-      if (!video) {
-        return reply.status(404).send({ message: "Video not found." });
-      }
-
-      return video;
-    },
+    controller.getById.bind(controller),
   );
 
   app.post(
@@ -178,21 +134,6 @@ export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { url } = request.body;
-
-      const videoId = extractVideoId(url);
-
-      const video = await createVideo(url, videoId, request.user.id);
-
-      return reply.status(201).send({
-        id: video.id,
-        createdBy: video.createdBy,
-        createdAt: video.createdAt,
-        updatedAt: video.updatedAt,
-        videoUrl: video.videoUrl,
-        videoId: video.videoId,
-      });
-    },
+    controller.create.bind(controller),
   );
 };

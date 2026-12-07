@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../src/app";
-import { getTranscriptionByVideoId } from "@features/transcriptions/repository";
+import { DrizzleTranscriptionsRepository } from "@features/transcriptions/infra/storage/drizzle-repository";
+import { db } from "@shared/db/index";
 import {
   closeTestDatabase,
   insertVideo,
@@ -17,6 +18,7 @@ const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 describe("Video transcriptions API (integration)", () => {
   let app: FastifyInstance;
   const fake = createFakeTranscriber();
+  const transcriptionsRepository = new DrizzleTranscriptionsRepository(db);
 
   before(async () => {
     await prepareTestDatabase();
@@ -59,7 +61,7 @@ describe("Video transcriptions API (integration)", () => {
       assert.ok(body.createdAt);
       assert.ok(body.updatedAt);
 
-      const persisted = await getTranscriptionByVideoId(video.id);
+      const persisted = await transcriptionsRepository.getTranscriptionByVideoId(video.id);
 
       assert.equal(persisted?.content, body.content);
     });

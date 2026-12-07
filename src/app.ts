@@ -13,13 +13,20 @@ import {
   createMastraChapterGenerator,
   type VideoChapterGenerator,
 } from "@features/chapters/chapter-generator";
-import { videoChapterRoutes } from "@features/chapters/routes";
+import type { ChaptersRepository } from "@features/chapters/repository";
+import { DrizzleChaptersRepository } from "@features/chapters/infra/storage/drizzle-repository";
+import { videoChapterRoutes } from "@features/chapters/interfaces/http/routes";
 import {
   createMastraTranscriber,
   type VideoTranscriber,
 } from "@features/transcriptions/transcriber";
-import { videoTranscriptionRoutes } from "@features/transcriptions/routes";
-import { videoRoutes } from "@features/videos/routes";
+import type { TranscriptionsRepository } from "@features/transcriptions/repository";
+import { DrizzleTranscriptionsRepository } from "@features/transcriptions/infra/storage/drizzle-repository";
+import { videoTranscriptionRoutes } from "@features/transcriptions/interfaces/http/routes";
+import type { VideosRepository } from "@features/videos/repository";
+import { DrizzleVideosRepository } from "@features/videos/infra/storage/drizzle-repository";
+import { videoRoutes } from "@features/videos/interfaces/http/routes";
+import { db } from "@shared/db/index";
 import { UserPayload } from "@shared/types/fastify";
 
 type DatabaseErrorCause = Error & {
@@ -35,6 +42,9 @@ type BuildAppOptions = {
   registerDocs?: boolean;
   transcriber?: VideoTranscriber;
   chapterGenerator?: VideoChapterGenerator;
+  videosRepository?: VideosRepository;
+  transcriptionsRepository?: TranscriptionsRepository;
+  chaptersRepository?: ChaptersRepository;
 };
 
 function mapDatabaseErrorCause(error: Error) {
@@ -60,6 +70,9 @@ export async function buildApp(options: BuildAppOptions = {}) {
     registerDocs = true,
     transcriber = createMastraTranscriber(),
     chapterGenerator = createMastraChapterGenerator(),
+    videosRepository = new DrizzleVideosRepository(db),
+    transcriptionsRepository = new DrizzleTranscriptionsRepository(db),
+    chaptersRepository = new DrizzleChaptersRepository(db),
   } = options;
 
   const app = fastify({ logger });
@@ -115,6 +128,9 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   app.decorate("transcriber", transcriber);
   app.decorate("chapterGenerator", chapterGenerator);
+  app.decorate("videosRepository", videosRepository);
+  app.decorate("transcriptionsRepository", transcriptionsRepository);
+  app.decorate("chaptersRepository", chaptersRepository);
   app.decorateRequest("user", null as unknown as UserPayload);
 
   app.addHook("onRequest", async (request) => {

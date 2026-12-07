@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../src/app";
-import { getChaptersByVideoId } from "@features/chapters/repository";
+import { DrizzleChaptersRepository } from "@features/chapters/infra/storage/drizzle-repository";
+import { db } from "@shared/db/index";
 import {
   closeTestDatabase,
   insertVideo,
@@ -17,6 +18,7 @@ const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 describe("Video chapters API (integration)", () => {
   let app: FastifyInstance;
   const fake = createFakeChapterGenerator();
+  const chaptersRepository = new DrizzleChaptersRepository(db);
 
   before(async () => {
     await prepareTestDatabase();
@@ -62,7 +64,7 @@ describe("Video chapters API (integration)", () => {
       assert.ok(body.createdAt);
       assert.ok(body.updatedAt);
 
-      const persisted = await getChaptersByVideoId(video.id);
+      const persisted = await chaptersRepository.getChaptersByVideoId(video.id);
 
       assert.equal(persisted?.content, body.content);
     });

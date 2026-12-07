@@ -1,4 +1,3 @@
-import { DrizzleQueryError } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
@@ -6,31 +5,20 @@ import {
   notFoundResponseSchema,
   validationErrorResponseSchema,
 } from "@shared/utils/http-schema";
-import { getVideoById } from "@features/videos/repository";
 import { videoParamsSchema } from "@features/videos/schema";
-import {
-  createTranscription,
-  deleteTranscription,
-  getTranscriptionByVideoId,
-} from "./repository";
 import {
   conflictResponseSchema,
   videoTranscriptionResponseSchema,
-} from "./schema";
-
-const CONFLICT_MESSAGE = "Video already has a transcription.";
-
-function isUniqueViolation(error: unknown) {
-  if (!(error instanceof DrizzleQueryError)) {
-    return false;
-  }
-
-  const cause = error.cause as { code?: string } | undefined;
-
-  return cause?.code === "23505";
-}
+} from "../../schema";
+import { TranscriptionsController } from "./controller";
 
 export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
+  const controller = new TranscriptionsController({
+    videosRepository: app.videosRepository,
+    transcriptionsRepository: app.transcriptionsRepository,
+    transcriber: app.transcriber,
+  });
+
   app.post(
     "/api/v1/videos/:id/transcriptions",
     {
@@ -50,36 +38,7 @@ export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { id } = request.params;
-
-      const video = await getVideoById(id);
-
-      if (!video) {
-        return reply.status(404).send({ message: "Video not found." });
-      }
-
-      const existingTranscription = await getTranscriptionByVideoId(id);
-
-      if (existingTranscription) {
-        return reply.status(409).send({ message: CONFLICT_MESSAGE });
-      }
-
-      const content = await app.transcriber.transcribe(video.videoUrl);
-
-      try {
-        const transcription = await createTranscription(id, content);
-
-        return reply.status(201).send(transcription);
-      } catch (error) {
-        // A constraint também protege contra duas requisições concorrentes.
-        if (isUniqueViolation(error)) {
-          return reply.status(409).send({ message: CONFLICT_MESSAGE });
-        }
-
-        throw error;
-      }
-    },
+    controller.create.bind(controller),
   );
 
   app.get(
@@ -100,25 +59,7 @@ export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { id } = request.params;
-
-      const video = await getVideoById(id);
-
-      if (!video) {
-        return reply.status(404).send({ message: "Video not found." });
-      }
-
-      const transcription = await getTranscriptionByVideoId(id);
-
-      if (!transcription) {
-        return reply
-          .status(404)
-          .send({ message: "Transcription not found." });
-      }
-
-      return transcription;
-    },
+    controller.getByVideoId.bind(controller),
   );
 
   app.delete(
@@ -139,24 +80,6 @@ export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { id } = request.params;
-
-      const video = await getVideoById(id);
-
-      if (!video) {
-        return reply.status(404).send({ message: "Video not found." });
-      }
-
-      const transcription = await deleteTranscription(id);
-
-      if (!transcription) {
-        return reply
-          .status(404)
-          .send({ message: "Transcription not found." });
-      }
-
-      return reply.status(204).send(null);
-    },
+    controller.delete.bind(controller),
   );
 };

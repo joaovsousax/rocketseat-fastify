@@ -1,4 +1,3 @@
-import { DrizzleQueryError } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
@@ -6,31 +5,20 @@ import {
   notFoundResponseSchema,
   validationErrorResponseSchema,
 } from "@shared/utils/http-schema";
-import { getVideoById } from "@features/videos/repository";
 import { videoParamsSchema } from "@features/videos/schema";
-import {
-  createChapters,
-  deleteChapters,
-  getChaptersByVideoId,
-} from "./repository";
 import {
   conflictResponseSchema,
   videoChaptersResponseSchema,
-} from "./schema";
-
-const CONFLICT_MESSAGE = "Video already has chapters.";
-
-function isUniqueViolation(error: unknown) {
-  if (!(error instanceof DrizzleQueryError)) {
-    return false;
-  }
-
-  const cause = error.cause as { code?: string } | undefined;
-
-  return cause?.code === "23505";
-}
+} from "../../schema";
+import { ChaptersController } from "./controller";
 
 export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
+  const controller = new ChaptersController({
+    videosRepository: app.videosRepository,
+    chaptersRepository: app.chaptersRepository,
+    chapterGenerator: app.chapterGenerator,
+  });
+
   app.post(
     "/api/v1/videos/:id/chapters",
     {
@@ -50,36 +38,7 @@ export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { id } = request.params;
-
-      const video = await getVideoById(id);
-
-      if (!video) {
-        return reply.status(404).send({ message: "Video not found." });
-      }
-
-      const existingChapters = await getChaptersByVideoId(id);
-
-      if (existingChapters) {
-        return reply.status(409).send({ message: CONFLICT_MESSAGE });
-      }
-
-      const chapters = await app.chapterGenerator.generate(video.videoUrl);
-
-      try {
-        const createdChapters = await createChapters(id, chapters);
-
-        return reply.status(201).send(createdChapters);
-      } catch (error) {
-        // A constraint também protege contra duas requisições concorrentes.
-        if (isUniqueViolation(error)) {
-          return reply.status(409).send({ message: CONFLICT_MESSAGE });
-        }
-
-        throw error;
-      }
-    },
+    controller.create.bind(controller),
   );
 
   app.get(
@@ -100,23 +59,7 @@ export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { id } = request.params;
-
-      const video = await getVideoById(id);
-
-      if (!video) {
-        return reply.status(404).send({ message: "Video not found." });
-      }
-
-      const chapters = await getChaptersByVideoId(id);
-
-      if (!chapters) {
-        return reply.status(404).send({ message: "Chapters not found." });
-      }
-
-      return chapters;
-    },
+    controller.getByVideoId.bind(controller),
   );
 
   app.delete(
@@ -137,22 +80,6 @@ export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       },
     },
-    async (request, reply) => {
-      const { id } = request.params;
-
-      const video = await getVideoById(id);
-
-      if (!video) {
-        return reply.status(404).send({ message: "Video not found." });
-      }
-
-      const chapters = await deleteChapters(id);
-
-      if (!chapters) {
-        return reply.status(404).send({ message: "Chapters not found." });
-      }
-
-      return reply.status(204).send(null);
-    },
+    controller.delete.bind(controller),
   );
 };
