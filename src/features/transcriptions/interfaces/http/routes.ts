@@ -16,17 +16,13 @@ import { GetVideoTranscriptionHandler } from "./handlers/get-video-transcription
 
 export const videoTranscriptionRoutes: FastifyPluginAsyncZod = async (app) => {
   const createVideoTranscriptionHandler = new CreateVideoTranscriptionHandler({
-    videosRepository: app.videosRepository,
-    transcriptionsRepository: app.transcriptionsRepository,
-    transcriber: app.transcriber,
+    createVideoTranscriptionUseCase: app.createVideoTranscriptionUseCase,
   });
   const getVideoTranscriptionHandler = new GetVideoTranscriptionHandler({
-    videosRepository: app.videosRepository,
-    transcriptionsRepository: app.transcriptionsRepository,
+    getVideoTranscriptionUseCase: app.getVideoTranscriptionUseCase,
   });
   const deleteVideoTranscriptionHandler = new DeleteVideoTranscriptionHandler({
-    videosRepository: app.videosRepository,
-    transcriptionsRepository: app.transcriptionsRepository,
+    deleteVideoTranscriptionUseCase: app.deleteVideoTranscriptionUseCase,
   });
 
   app.post(

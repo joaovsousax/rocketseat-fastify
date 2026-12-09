@@ -1,41 +1,36 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { VideosRepository } from "@features/videos/repository";
-import type { TranscriptionsRepository } from "../../../repository";
+import { EntityNotFoundError } from "@shared/exceptions";
+import type { DeleteVideoTranscriptionUseCase } from "../../../application/delete-video-transcription-use-case";
 
 type VideoParams = { id: string };
 type VideoRequest = FastifyRequest<{ Params: VideoParams }>;
 
 type DeleteVideoTranscriptionHandlerDeps = {
-  videosRepository: VideosRepository;
-  transcriptionsRepository: TranscriptionsRepository;
+  deleteVideoTranscriptionUseCase: DeleteVideoTranscriptionUseCase;
 };
 
 export class DeleteVideoTranscriptionHandler {
-  private readonly videosRepository: VideosRepository;
-  private readonly transcriptionsRepository: TranscriptionsRepository;
+  private readonly deleteVideoTranscriptionUseCase: DeleteVideoTranscriptionUseCase;
 
   constructor({
-    videosRepository,
-    transcriptionsRepository,
+    deleteVideoTranscriptionUseCase,
   }: DeleteVideoTranscriptionHandlerDeps) {
-    this.videosRepository = videosRepository;
-    this.transcriptionsRepository = transcriptionsRepository;
+    this.deleteVideoTranscriptionUseCase = deleteVideoTranscriptionUseCase;
   }
 
   async handle(request: VideoRequest, reply: FastifyReply) {
     const { id } = request.params;
 
-    const video = await this.videosRepository.getVideoById(id);
-    if (!video) {
-      return reply.status(404).send({ message: "Video not found." });
-    }
+    try {
+      await this.deleteVideoTranscriptionUseCase.execute({ videoId: id });
 
-    const transcription =
-      await this.transcriptionsRepository.deleteTranscription(id);
-    if (!transcription) {
-      return reply.status(404).send({ message: "Transcription not found." });
-    }
+      return reply.status(204).send(null);
+    } catch (error) {
+      if (error instanceof EntityNotFoundError) {
+        return reply.status(404).send({ message: error.message });
+      }
 
-    return reply.status(204).send(null);
+      throw error;
+    }
   }
 }

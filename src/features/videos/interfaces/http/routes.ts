@@ -16,9 +16,15 @@ import { GetVideoByIdHandler } from "./handlers/get-video-by-id-handler";
 import { ListVideosHandler } from "./handlers/list-videos-handler";
 
 export const videoRoutes: FastifyPluginAsyncZod = async (app) => {
-  const listVideosHandler = new ListVideosHandler(app.videosRepository);
-  const getVideoByIdHandler = new GetVideoByIdHandler(app.videosRepository);
-  const createVideoHandler = new CreateVideoHandler(app.videosRepository);
+  const listVideosHandler = new ListVideosHandler({
+    listVideosUseCase: app.listVideosUseCase,
+  });
+  const getVideoByIdHandler = new GetVideoByIdHandler({
+    getVideoByIdUseCase: app.getVideoByIdUseCase,
+  });
+  const createVideoHandler = new CreateVideoHandler({
+    createVideoUseCase: app.createVideoUseCase,
+  });
 
   app.get(
     "/api/v2/video",

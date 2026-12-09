@@ -1,41 +1,32 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { VideosRepository } from "@features/videos/repository";
-import type { TranscriptionsRepository } from "../../../repository";
+import { EntityNotFoundError } from "@shared/exceptions";
+import type { GetVideoTranscriptionUseCase } from "../../../application/get-video-transcription-use-case";
 
 type VideoParams = { id: string };
 type VideoRequest = FastifyRequest<{ Params: VideoParams }>;
 
 type GetVideoTranscriptionHandlerDeps = {
-  videosRepository: VideosRepository;
-  transcriptionsRepository: TranscriptionsRepository;
+  getVideoTranscriptionUseCase: GetVideoTranscriptionUseCase;
 };
 
 export class GetVideoTranscriptionHandler {
-  private readonly videosRepository: VideosRepository;
-  private readonly transcriptionsRepository: TranscriptionsRepository;
+  private readonly getVideoTranscriptionUseCase: GetVideoTranscriptionUseCase;
 
-  constructor({
-    videosRepository,
-    transcriptionsRepository,
-  }: GetVideoTranscriptionHandlerDeps) {
-    this.videosRepository = videosRepository;
-    this.transcriptionsRepository = transcriptionsRepository;
+  constructor({ getVideoTranscriptionUseCase }: GetVideoTranscriptionHandlerDeps) {
+    this.getVideoTranscriptionUseCase = getVideoTranscriptionUseCase;
   }
 
   async handle(request: VideoRequest, reply: FastifyReply) {
     const { id } = request.params;
 
-    const video = await this.videosRepository.getVideoById(id);
-    if (!video) {
-      return reply.status(404).send({ message: "Video not found." });
-    }
+    try {
+      return await this.getVideoTranscriptionUseCase.execute({ videoId: id });
+    } catch (error) {
+      if (error instanceof EntityNotFoundError) {
+        return reply.status(404).send({ message: error.message });
+      }
 
-    const transcription =
-      await this.transcriptionsRepository.getTranscriptionByVideoId(id);
-    if (!transcription) {
-      return reply.status(404).send({ message: "Transcription not found." });
+      throw error;
     }
-
-    return transcription;
   }
 }

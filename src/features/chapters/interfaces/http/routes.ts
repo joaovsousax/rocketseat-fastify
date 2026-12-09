@@ -16,17 +16,13 @@ import { GetVideoChaptersHandler } from "./handlers/get-video-chapters-handler";
 
 export const videoChapterRoutes: FastifyPluginAsyncZod = async (app) => {
   const createVideoChaptersHandler = new CreateVideoChaptersHandler({
-    videosRepository: app.videosRepository,
-    chaptersRepository: app.chaptersRepository,
-    chapterGenerator: app.chapterGenerator,
+    createVideoChaptersUseCase: app.createVideoChaptersUseCase,
   });
   const getVideoChaptersHandler = new GetVideoChaptersHandler({
-    videosRepository: app.videosRepository,
-    chaptersRepository: app.chaptersRepository,
+    getVideoChaptersUseCase: app.getVideoChaptersUseCase,
   });
   const deleteVideoChaptersHandler = new DeleteVideoChaptersHandler({
-    videosRepository: app.videosRepository,
-    chaptersRepository: app.chaptersRepository,
+    deleteVideoChaptersUseCase: app.deleteVideoChaptersUseCase,
   });
 
   app.post(

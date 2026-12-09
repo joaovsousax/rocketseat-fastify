@@ -1,9 +1,17 @@
-import type { VideosRepository } from "../../../repository";
+import type { ListVideosUseCase } from "../../../application/list-videos-use-case";
+
+type ListVideosHandlerDeps = {
+  listVideosUseCase: ListVideosUseCase;
+};
 
 export class ListVideosHandler {
-  constructor(private readonly videosRepository: VideosRepository) {}
+  private readonly listVideosUseCase: ListVideosUseCase;
+
+  constructor({ listVideosUseCase }: ListVideosHandlerDeps) {
+    this.listVideosUseCase = listVideosUseCase;
+  }
 
   async handle() {
-    return this.videosRepository.getVideos();
+    return this.listVideosUseCase.execute();
   }
 }

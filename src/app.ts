@@ -13,6 +13,9 @@ import {
   createMastraChapterGenerator,
   type VideoChapterGenerator,
 } from "@features/chapters/chapter-generator";
+import { CreateVideoChaptersUseCase } from "@features/chapters/application/create-video-chapters-use-case";
+import { DeleteVideoChaptersUseCase } from "@features/chapters/application/delete-video-chapters-use-case";
+import { GetVideoChaptersUseCase } from "@features/chapters/application/get-video-chapters-use-case";
 import type { ChaptersRepository } from "@features/chapters/repository";
 import { DrizzleChaptersRepository } from "@features/chapters/infra/storage/drizzle-repository";
 import { videoChapterRoutes } from "@features/chapters/interfaces/http/routes";
@@ -20,9 +23,15 @@ import {
   createMastraTranscriber,
   type VideoTranscriber,
 } from "@features/transcriptions/transcriber";
+import { CreateVideoTranscriptionUseCase } from "@features/transcriptions/application/create-video-transcription-use-case";
+import { DeleteVideoTranscriptionUseCase } from "@features/transcriptions/application/delete-video-transcription-use-case";
+import { GetVideoTranscriptionUseCase } from "@features/transcriptions/application/get-video-transcription-use-case";
 import type { TranscriptionsRepository } from "@features/transcriptions/repository";
 import { DrizzleTranscriptionsRepository } from "@features/transcriptions/infra/storage/drizzle-repository";
 import { videoTranscriptionRoutes } from "@features/transcriptions/interfaces/http/routes";
+import { CreateVideoUseCase } from "@features/videos/application/create-video-use-case";
+import { GetVideoByIdUseCase } from "@features/videos/application/get-video-by-id-use-case";
+import { ListVideosUseCase } from "@features/videos/application/list-videos-use-case";
 import type { VideosRepository } from "@features/videos/repository";
 import { DrizzleVideosRepository } from "@features/videos/infra/storage/drizzle-repository";
 import { videoRoutes } from "@features/videos/interfaces/http/routes";
@@ -75,6 +84,38 @@ export async function buildApp(options: BuildAppOptions = {}) {
     chaptersRepository = new DrizzleChaptersRepository(db),
   } = options;
 
+  const createVideoUseCase = new CreateVideoUseCase({ videosRepository });
+  const getVideoByIdUseCase = new GetVideoByIdUseCase({ videosRepository });
+  const listVideosUseCase = new ListVideosUseCase({ videosRepository });
+
+  const createVideoTranscriptionUseCase = new CreateVideoTranscriptionUseCase({
+    videosRepository,
+    transcriptionsRepository,
+    transcriber,
+  });
+  const getVideoTranscriptionUseCase = new GetVideoTranscriptionUseCase({
+    videosRepository,
+    transcriptionsRepository,
+  });
+  const deleteVideoTranscriptionUseCase = new DeleteVideoTranscriptionUseCase({
+    videosRepository,
+    transcriptionsRepository,
+  });
+
+  const createVideoChaptersUseCase = new CreateVideoChaptersUseCase({
+    videosRepository,
+    chaptersRepository,
+    chapterGenerator,
+  });
+  const getVideoChaptersUseCase = new GetVideoChaptersUseCase({
+    videosRepository,
+    chaptersRepository,
+  });
+  const deleteVideoChaptersUseCase = new DeleteVideoChaptersUseCase({
+    videosRepository,
+    chaptersRepository,
+  });
+
   const app = fastify({ logger });
 
   app.setValidatorCompiler(validatorCompiler);
@@ -126,11 +167,21 @@ export async function buildApp(options: BuildAppOptions = {}) {
     },
   );
 
-  app.decorate("transcriber", transcriber);
-  app.decorate("chapterGenerator", chapterGenerator);
-  app.decorate("videosRepository", videosRepository);
-  app.decorate("transcriptionsRepository", transcriptionsRepository);
-  app.decorate("chaptersRepository", chaptersRepository);
+  app.decorate("createVideoUseCase", createVideoUseCase);
+  app.decorate("getVideoByIdUseCase", getVideoByIdUseCase);
+  app.decorate("listVideosUseCase", listVideosUseCase);
+  app.decorate(
+    "createVideoTranscriptionUseCase",
+    createVideoTranscriptionUseCase,
+  );
+  app.decorate("getVideoTranscriptionUseCase", getVideoTranscriptionUseCase);
+  app.decorate(
+    "deleteVideoTranscriptionUseCase",
+    deleteVideoTranscriptionUseCase,
+  );
+  app.decorate("createVideoChaptersUseCase", createVideoChaptersUseCase);
+  app.decorate("getVideoChaptersUseCase", getVideoChaptersUseCase);
+  app.decorate("deleteVideoChaptersUseCase", deleteVideoChaptersUseCase);
   app.decorateRequest("user", null as unknown as UserPayload);
 
   app.addHook("onRequest", async (request) => {

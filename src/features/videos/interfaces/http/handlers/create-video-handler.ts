@@ -1,22 +1,27 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { VideosRepository } from "../../../repository";
+import type { CreateVideoUseCase } from "../../../application/create-video-use-case";
 import type { CreateVideoBody } from "../../../schema";
-import { extractVideoId } from "../../../youtube";
 
 type CreateVideoRequest = FastifyRequest<{ Body: CreateVideoBody }>;
 
+type CreateVideoHandlerDeps = {
+  createVideoUseCase: CreateVideoUseCase;
+};
+
 export class CreateVideoHandler {
-  constructor(private readonly videosRepository: VideosRepository) {}
+  private readonly createVideoUseCase: CreateVideoUseCase;
+
+  constructor({ createVideoUseCase }: CreateVideoHandlerDeps) {
+    this.createVideoUseCase = createVideoUseCase;
+  }
 
   async handle(request: CreateVideoRequest, reply: FastifyReply) {
     const { url } = request.body;
-    const videoId = extractVideoId(url);
 
-    const video = await this.videosRepository.createVideo(
-      url,
-      videoId,
-      request.user.id,
-    );
+    const video = await this.createVideoUseCase.execute({
+      videoUrl: url,
+      userId: request.user.id,
+    });
 
     return reply.status(201).send({
       id: video.id,

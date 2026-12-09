@@ -1,9 +1,13 @@
 import "fastify";
-import type { ChaptersRepository } from "@features/chapters/repository";
-import type { VideoChapterGenerator } from "@features/chapters/chapter-generator";
-import type { TranscriptionsRepository } from "@features/transcriptions/repository";
-import type { VideoTranscriber } from "@features/transcriptions/transcriber";
-import type { VideosRepository } from "@features/videos/repository";
+import type { CreateVideoChaptersUseCase } from "@features/chapters/application/create-video-chapters-use-case";
+import type { DeleteVideoChaptersUseCase } from "@features/chapters/application/delete-video-chapters-use-case";
+import type { GetVideoChaptersUseCase } from "@features/chapters/application/get-video-chapters-use-case";
+import type { CreateVideoTranscriptionUseCase } from "@features/transcriptions/application/create-video-transcription-use-case";
+import type { DeleteVideoTranscriptionUseCase } from "@features/transcriptions/application/delete-video-transcription-use-case";
+import type { GetVideoTranscriptionUseCase } from "@features/transcriptions/application/get-video-transcription-use-case";
+import type { CreateVideoUseCase } from "@features/videos/application/create-video-use-case";
+import type { GetVideoByIdUseCase } from "@features/videos/application/get-video-by-id-use-case";
+import type { ListVideosUseCase } from "@features/videos/application/list-videos-use-case";
 
 export interface UserPayload {
   id: string;
@@ -13,11 +17,15 @@ export interface UserPayload {
 
 declare module "fastify" {
   interface FastifyInstance {
-    transcriber: VideoTranscriber;
-    chapterGenerator: VideoChapterGenerator;
-    videosRepository: VideosRepository;
-    transcriptionsRepository: TranscriptionsRepository;
-    chaptersRepository: ChaptersRepository;
+    createVideoUseCase: CreateVideoUseCase;
+    getVideoByIdUseCase: GetVideoByIdUseCase;
+    listVideosUseCase: ListVideosUseCase;
+    createVideoTranscriptionUseCase: CreateVideoTranscriptionUseCase;
+    getVideoTranscriptionUseCase: GetVideoTranscriptionUseCase;
+    deleteVideoTranscriptionUseCase: DeleteVideoTranscriptionUseCase;
+    createVideoChaptersUseCase: CreateVideoChaptersUseCase;
+    getVideoChaptersUseCase: GetVideoChaptersUseCase;
+    deleteVideoChaptersUseCase: DeleteVideoChaptersUseCase;
   }
 
   interface FastifyRequest {

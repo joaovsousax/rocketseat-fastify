@@ -1,37 +1,32 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { VideosRepository } from "@features/videos/repository";
-import type { ChaptersRepository } from "../../../repository";
+import { EntityNotFoundError } from "@shared/exceptions";
+import type { GetVideoChaptersUseCase } from "../../../application/get-video-chapters-use-case";
 
 type VideoParams = { id: string };
 type VideoRequest = FastifyRequest<{ Params: VideoParams }>;
 
 type GetVideoChaptersHandlerDeps = {
-  videosRepository: VideosRepository;
-  chaptersRepository: ChaptersRepository;
+  getVideoChaptersUseCase: GetVideoChaptersUseCase;
 };
 
 export class GetVideoChaptersHandler {
-  private readonly videosRepository: VideosRepository;
-  private readonly chaptersRepository: ChaptersRepository;
+  private readonly getVideoChaptersUseCase: GetVideoChaptersUseCase;
 
-  constructor({ videosRepository, chaptersRepository }: GetVideoChaptersHandlerDeps) {
-    this.videosRepository = videosRepository;
-    this.chaptersRepository = chaptersRepository;
+  constructor({ getVideoChaptersUseCase }: GetVideoChaptersHandlerDeps) {
+    this.getVideoChaptersUseCase = getVideoChaptersUseCase;
   }
 
   async handle(request: VideoRequest, reply: FastifyReply) {
     const { id } = request.params;
 
-    const video = await this.videosRepository.getVideoById(id);
-    if (!video) {
-      return reply.status(404).send({ message: "Video not found." });
-    }
+    try {
+      return await this.getVideoChaptersUseCase.execute({ videoId: id });
+    } catch (error) {
+      if (error instanceof EntityNotFoundError) {
+        return reply.status(404).send({ message: error.message });
+      }
 
-    const chapters = await this.chaptersRepository.getChaptersByVideoId(id);
-    if (!chapters) {
-      return reply.status(404).send({ message: "Chapters not found." });
+      throw error;
     }
-
-    return chapters;
   }
 }
