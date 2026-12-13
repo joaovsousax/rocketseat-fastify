@@ -9,8 +9,7 @@
       "@shared/*": ["./src/modules/shared/*"],
       "*": ["./*"]
     },
-    "rootDir": "./src",
-    "outDir": "./dist",
+    "noEmit": true,
     "strict": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
@@ -22,6 +21,6 @@
     "noImplicitOverride": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "src/**/*.test.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "drizzle.config.ts"],
+  "exclude": ["node_modules", "dist"]
 }
