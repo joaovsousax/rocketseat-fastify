@@ -1,20 +1,22 @@
 import { EntityNotFoundError } from "@shared/exceptions";
-import type { VideosRepository } from "@features/videos/repository";
+import type { UseCase } from "@shared/types/use-case";
+import type { VideosRepository } from "@features/videos/domain/repository";
+import type { TranscriptionsRepository } from "../domain/repository";
 import type {
-  TranscriptionsRepository,
-  TranscriptionProjection,
-} from "../repository";
+  GetVideoTranscriptionInputDTO,
+  GetVideoTranscriptionOutputDTO,
+} from "./dtos/get-video-transcription.dto";
+import { toTranscriptionOutputDTO } from "./dtos/transcription.mapper";
 
 type GetVideoTranscriptionUseCaseDeps = {
   videosRepository: VideosRepository;
   transcriptionsRepository: TranscriptionsRepository;
 };
 
-type GetVideoTranscriptionInput = {
-  videoId: string;
-};
-
-export class GetVideoTranscriptionUseCase {
+export class GetVideoTranscriptionUseCase implements UseCase<
+  GetVideoTranscriptionInputDTO,
+  GetVideoTranscriptionOutputDTO
+> {
   private readonly videosRepository: VideosRepository;
   private readonly transcriptionsRepository: TranscriptionsRepository;
 
@@ -28,7 +30,7 @@ export class GetVideoTranscriptionUseCase {
 
   async execute({
     videoId,
-  }: GetVideoTranscriptionInput): Promise<TranscriptionProjection> {
+  }: GetVideoTranscriptionInputDTO): Promise<GetVideoTranscriptionOutputDTO> {
     const video = await this.videosRepository.getVideoById(videoId);
     if (!video) {
       throw new EntityNotFoundError("Video");
@@ -40,6 +42,6 @@ export class GetVideoTranscriptionUseCase {
       throw new EntityNotFoundError("Transcription");
     }
 
-    return transcription;
+    return toTranscriptionOutputDTO(transcription);
   }
 }

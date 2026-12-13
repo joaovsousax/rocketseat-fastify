@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { DrizzleError, DrizzleQueryError } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { buildApp } from "../../src/app";
-import { closeTestDatabase } from "../helpers/database";
+import { buildInMemoryApp } from "../helpers/app";
 
 describe("Videos API error handler (integration)", () => {
   let app: FastifyInstance;
 
   before(async () => {
-    app = await buildApp({ logger: false, registerDocs: false });
+    const context = await buildInMemoryApp({ ready: false });
+    app = context.app;
 
     app.get("/__test__/unexpected", async () => {
       throw new Error("Unexpected failure");
@@ -48,7 +48,6 @@ describe("Videos API error handler (integration)", () => {
 
   after(async () => {
     await app.close();
-    await closeTestDatabase();
   });
 
   it("returns 500 for unexpected errors", async () => {

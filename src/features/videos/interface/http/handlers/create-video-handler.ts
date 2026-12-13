@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { CreateVideoUseCase } from "../../../application/create-video-use-case";
-import type { CreateVideoBody } from "../../../schema";
+import type { CreateVideoBody } from "../schemas";
 
 type CreateVideoRequest = FastifyRequest<{ Body: CreateVideoBody }>;
 

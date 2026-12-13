@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, it } from "node:test";
-import type { FastifyInstance } from "fastify";
-import { buildApp } from "../../src/app";
-import {
-  closeTestDatabase,
-  insertVideo,
-  prepareTestDatabase,
-  resetTestDatabase,
-} from "../helpers/database";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { Video } from "@features/videos/domain/video";
+import { buildInMemoryApp } from "../helpers/app";
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 const VIDEO_ID = "dQw4w9WgXcQ";
@@ -15,28 +9,31 @@ const VIDEO_ID = "dQw4w9WgXcQ";
 const OLDER = new Date("2024-01-01T00:00:00.000Z");
 const NEWER = new Date("2024-02-01T00:00:00.000Z");
 
-describe("Videos API (integration)", () => {
-  let app: FastifyInstance;
-
-  before(async () => {
-    await prepareTestDatabase();
-
-    app = await buildApp({ logger: false, registerDocs: false });
-    await app.ready();
+function makeVideo(id: string, createdAt: Date) {
+  return Video.toEntity({
+    id,
+    createdBy: "test-user-id",
+    createdAt,
+    updatedAt: createdAt,
+    videoUrl: VIDEO_URL,
+    videoId: VIDEO_ID,
   });
+}
+
+describe("Videos API (integration)", () => {
+  let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
 
   beforeEach(async () => {
-    await resetTestDatabase();
+    context = await buildInMemoryApp();
   });
 
-  after(async () => {
-    await app.close();
-    await closeTestDatabase();
+  afterEach(async () => {
+    await context.app.close();
   });
 
   describe("POST /api/v2/video", () => {
     it("creates a video and returns the video contract", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: "/api/v2/video",
         payload: { url: VIDEO_URL },
@@ -50,10 +47,11 @@ describe("Videos API (integration)", () => {
       assert.equal(body.videoUrl, VIDEO_URL);
       assert.equal(body.videoId, VIDEO_ID);
       assert.ok(!Number.isNaN(Date.parse(body.createdAt)));
+      assert.equal(context.repositories.videosRepository.size, 1);
     });
 
     it("returns 400 when the URL is invalid", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: "/api/v2/video",
         payload: { url: "not-a-url" },
@@ -61,12 +59,13 @@ describe("Videos API (integration)", () => {
 
       assert.equal(response.statusCode, 400);
       assert.equal(response.json().message, "Validation error.");
+      assert.equal(context.repositories.videosRepository.size, 0);
     });
   });
 
   describe("GET /api/v2/video", () => {
     it("returns an empty list when there are no videos", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: "/api/v2/video",
       });
@@ -76,10 +75,12 @@ describe("Videos API (integration)", () => {
     });
 
     it("returns videos ordered by creation date using the video contract", async () => {
-      await insertVideo({ id: "older", createdAt: OLDER, updatedAt: OLDER });
-      await insertVideo({ id: "newer", createdAt: NEWER, updatedAt: NEWER });
+      context.repositories.videosRepository.seed(
+        makeVideo("older", OLDER),
+        makeVideo("newer", NEWER),
+      );
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: "/api/v2/video",
       });
@@ -105,9 +106,10 @@ describe("Videos API (integration)", () => {
 
   describe("GET /api/v2/video/:id", () => {
     it("returns the video using the video contract", async () => {
-      const video = await insertVideo({ id: "video-2" });
+      const video = makeVideo("video-2", OLDER);
+      context.repositories.videosRepository.seed(video);
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: "/api/v2/video/video-2",
       });
@@ -122,7 +124,7 @@ describe("Videos API (integration)", () => {
     });
 
     it("returns 404 when the video does not exist", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: "/api/v2/video/unknown-id",
       });

@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   createVideoBodySchema,
+  createVideoResponseSchema,
+  listVideosResponseSchema,
   videoParamsSchema,
+  videoResponseSchema,
   videoSchema,
-} from "./schema";
+} from "./schemas";
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
@@ -65,6 +68,35 @@ describe("video response schemas", () => {
         videoUrl: "not-a-url",
         videoId: "dQw4w9WgXcQ",
       }),
+    );
+  });
+});
+
+describe("video response collections", () => {
+  const video = {
+    id: "video-id",
+    createdBy: "user-id",
+    createdAt: new Date("2024-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    videoUrl: VIDEO_URL,
+    videoId: "dQw4w9WgXcQ",
+  };
+
+  it("parses the single video response schema", () => {
+    assert.deepEqual(videoResponseSchema.parse(video), video);
+  });
+
+  it("parses the created video response schema", () => {
+    assert.deepEqual(createVideoResponseSchema.parse(video), video);
+  });
+
+  it("parses the list response schema", () => {
+    assert.deepEqual(listVideosResponseSchema.parse([video]), [video]);
+  });
+
+  it("rejects an invalid item inside the list response", () => {
+    assert.throws(() =>
+      listVideosResponseSchema.parse([{ ...video, videoUrl: "not-a-url" }]),
     );
   });
 });

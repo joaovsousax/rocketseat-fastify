@@ -1,8 +1,18 @@
-import { EntityAlreadyExistsError, EntityNotFoundError } from "@shared/exceptions";
+import {
+  EntityAlreadyExistsError,
+  EntityNotFoundError,
+} from "@shared/exceptions";
 import { isUniqueViolation } from "@shared/db/errors";
-import type { VideosRepository } from "@features/videos/repository";
-import type { VideoChapterGenerator } from "../chapter-generator";
-import type { ChaptersProjection, ChaptersRepository } from "../repository";
+import type { UseCase } from "@shared/types/use-case";
+import type { VideosRepository } from "@features/videos/domain/repository";
+import type { VideoChapterGenerator } from "../infra/ia/chapter-generator";
+import { Chapter } from "../domain/chapter";
+import type { ChaptersRepository } from "../domain/repository";
+import type {
+  CreateVideoChaptersInputDTO,
+  CreateVideoChaptersOutputDTO,
+} from "./dtos/create-video-chapters.dto";
+import { toChapterOutputDTO } from "./dtos/chapter.mapper";
 
 type CreateVideoChaptersUseCaseDeps = {
   videosRepository: VideosRepository;
@@ -10,11 +20,10 @@ type CreateVideoChaptersUseCaseDeps = {
   chapterGenerator: VideoChapterGenerator;
 };
 
-type CreateVideoChaptersInput = {
-  videoId: string;
-};
-
-export class CreateVideoChaptersUseCase {
+export class CreateVideoChaptersUseCase implements UseCase<
+  CreateVideoChaptersInputDTO,
+  CreateVideoChaptersOutputDTO
+> {
   private readonly videosRepository: VideosRepository;
   private readonly chaptersRepository: ChaptersRepository;
   private readonly chapterGenerator: VideoChapterGenerator;
@@ -31,7 +40,7 @@ export class CreateVideoChaptersUseCase {
 
   async execute({
     videoId,
-  }: CreateVideoChaptersInput): Promise<ChaptersProjection> {
+  }: CreateVideoChaptersInputDTO): Promise<CreateVideoChaptersOutputDTO> {
     const video = await this.videosRepository.getVideoById(videoId);
     if (!video) {
       throw new EntityNotFoundError("Video");
@@ -44,9 +53,11 @@ export class CreateVideoChaptersUseCase {
     }
 
     const content = await this.chapterGenerator.generate(video.videoUrl);
+    const chapter = Chapter.create({ videoId, content });
 
     try {
-      return await this.chaptersRepository.createChapters(videoId, content);
+      const created = await this.chaptersRepository.createChapters(chapter);
+      return toChapterOutputDTO(created);
     } catch (error) {
       // A constraint também protege contra duas requisições concorrentes.
       if (isUniqueViolation(error)) {

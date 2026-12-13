@@ -1,57 +1,57 @@
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, it } from "node:test";
-import type { FastifyInstance } from "fastify";
-import { buildApp } from "../../src/app";
-import { DrizzleTranscriptionsRepository } from "@features/transcriptions/infra/storage/drizzle-repository";
-import { db } from "@shared/db/index";
-import {
-  closeTestDatabase,
-  insertVideo,
-  insertVideoTranscription,
-  prepareTestDatabase,
-  resetTestDatabase,
-} from "../helpers/database";
-import { createFakeTranscriber } from "../helpers/transcriber";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { Transcription } from "@features/transcriptions/domain/transcription";
+import { Video } from "@features/videos/domain/video";
+import { buildInMemoryApp } from "../helpers/app";
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
-describe("Video transcriptions API (integration)", () => {
-  let app: FastifyInstance;
-  const fake = createFakeTranscriber();
-  const transcriptionsRepository = new DrizzleTranscriptionsRepository(db);
-
-  before(async () => {
-    await prepareTestDatabase();
-
-    app = await buildApp({
-      logger: false,
-      registerDocs: false,
-      transcriber: fake.transcriber,
-    });
-    await app.ready();
+function makeVideo(id = "video-id") {
+  return Video.toEntity({
+    id,
+    createdBy: "test-user-id",
+    createdAt: new Date("2024-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    videoUrl: VIDEO_URL,
+    videoId: "dQw4w9WgXcQ",
   });
+}
+
+function makeTranscription(videoId: string, content = "Transcrição existente.") {
+  return Transcription.toEntity({
+    id: "transcription-id",
+    videoId,
+    content,
+    createdAt: new Date("2024-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+  });
+}
+
+describe("Video transcriptions API (integration)", () => {
+  let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
 
   beforeEach(async () => {
-    await resetTestDatabase();
-    fake.calls.length = 0;
+    context = await buildInMemoryApp({
+      transcriptionContent: "Transcrição de teste em pt-BR.",
+    });
   });
 
-  after(async () => {
-    await app.close();
-    await closeTestDatabase();
+  afterEach(async () => {
+    await context.app.close();
   });
 
   describe("POST /api/v1/videos/:id/transcriptions", () => {
     it("generates and stores a transcription for the video URL", async () => {
-      const video = await insertVideo({ videoUrl: VIDEO_URL });
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });
 
       assert.equal(response.statusCode, 201);
-      assert.deepEqual(fake.calls, [VIDEO_URL]);
+      assert.deepEqual(context.transcriber.calls, [VIDEO_URL]);
 
       const body = response.json();
 
@@ -61,27 +61,33 @@ describe("Video transcriptions API (integration)", () => {
       assert.ok(body.createdAt);
       assert.ok(body.updatedAt);
 
-      const persisted = await transcriptionsRepository.getTranscriptionByVideoId(video.id);
+      const persisted =
+        await context.repositories.transcriptionsRepository.getTranscriptionByVideoId(
+          video.id,
+        );
 
       assert.equal(persisted?.content, body.content);
     });
 
     it("returns 404 when the video does not exist", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: "/api/v1/videos/missing-video/transcriptions",
       });
 
       assert.equal(response.statusCode, 404);
       assert.deepEqual(response.json(), { message: "Video not found." });
-      assert.deepEqual(fake.calls, []);
+      assert.deepEqual(context.transcriber.calls, []);
     });
 
     it("returns 409 when the video already has an active transcription", async () => {
-      const video = await insertVideo();
-      await insertVideoTranscription(video.id);
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
+      context.repositories.transcriptionsRepository.seed(
+        makeTranscription(video.id),
+      );
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });
@@ -90,29 +96,36 @@ describe("Video transcriptions API (integration)", () => {
       assert.deepEqual(response.json(), {
         message: "Video already has a transcription.",
       });
-      assert.deepEqual(fake.calls, []);
+      assert.deepEqual(context.transcriber.calls, []);
     });
 
     it("allows a new transcription after the previous one was deleted", async () => {
-      const video = await insertVideo();
-      await insertVideoTranscription(video.id, { deletedAt: new Date() });
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
+      context.repositories.transcriptionsRepository.seed(
+        makeTranscription(video.id),
+        { deletedAt: new Date() },
+      );
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });
 
       assert.equal(response.statusCode, 201);
-      assert.equal(fake.calls.length, 1);
+      assert.equal(context.transcriber.calls.length, 1);
     });
   });
 
   describe("GET /api/v1/videos/:id/transcriptions", () => {
     it("returns the active transcription", async () => {
-      const video = await insertVideo();
-      await insertVideoTranscription(video.id, { content: "Transcrição salva." });
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
+      context.repositories.transcriptionsRepository.seed(
+        makeTranscription(video.id, "Transcrição salva."),
+      );
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });
@@ -123,7 +136,7 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 404 when the video does not exist", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: "/api/v1/videos/missing-video/transcriptions",
       });
@@ -133,9 +146,10 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 404 when the video has no active transcription", async () => {
-      const video = await insertVideo();
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });
@@ -149,10 +163,12 @@ describe("Video transcriptions API (integration)", () => {
 
   describe("DELETE /api/v1/videos/:id/transcriptions", () => {
     it("soft deletes the transcription and allows generating another one", async () => {
-      const video = await insertVideo();
-      const transcription = await insertVideoTranscription(video.id);
+      const video = makeVideo();
+      const transcription = makeTranscription(video.id);
+      context.repositories.videosRepository.seed(video);
+      context.repositories.transcriptionsRepository.seed(transcription);
 
-      const deleteResponse = await app.inject({
+      const deleteResponse = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });
@@ -160,14 +176,14 @@ describe("Video transcriptions API (integration)", () => {
       assert.equal(deleteResponse.statusCode, 204);
       assert.equal(deleteResponse.body, "");
 
-      const getResponse = await app.inject({
+      const getResponse = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });
 
       assert.equal(getResponse.statusCode, 404);
 
-      const recreatedResponse = await app.inject({
+      const recreatedResponse = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });
@@ -177,7 +193,7 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 404 when the video does not exist", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "DELETE",
         url: "/api/v1/videos/missing-video/transcriptions",
       });
@@ -187,9 +203,10 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 404 when there is no active transcription", async () => {
-      const video = await insertVideo();
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/transcriptions`,
       });

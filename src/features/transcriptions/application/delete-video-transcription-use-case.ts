@@ -1,17 +1,18 @@
 import { EntityNotFoundError } from "@shared/exceptions";
-import type { VideosRepository } from "@features/videos/repository";
-import type { TranscriptionsRepository } from "../repository";
+import type { UseCase } from "@shared/types/use-case";
+import type { VideosRepository } from "@features/videos/domain/repository";
+import type { TranscriptionsRepository } from "../domain/repository";
+import type { DeleteVideoTranscriptionInputDTO } from "./dtos/delete-video-transcription.dto";
 
 type DeleteVideoTranscriptionUseCaseDeps = {
   videosRepository: VideosRepository;
   transcriptionsRepository: TranscriptionsRepository;
 };
 
-type DeleteVideoTranscriptionInput = {
-  videoId: string;
-};
-
-export class DeleteVideoTranscriptionUseCase {
+export class DeleteVideoTranscriptionUseCase implements UseCase<
+  DeleteVideoTranscriptionInputDTO,
+  void
+> {
   private readonly videosRepository: VideosRepository;
   private readonly transcriptionsRepository: TranscriptionsRepository;
 
@@ -23,7 +24,7 @@ export class DeleteVideoTranscriptionUseCase {
     this.transcriptionsRepository = transcriptionsRepository;
   }
 
-  async execute({ videoId }: DeleteVideoTranscriptionInput): Promise<void> {
+  async execute({ videoId }: DeleteVideoTranscriptionInputDTO): Promise<void> {
     const video = await this.videosRepository.getVideoById(videoId);
     if (!video) {
       throw new EntityNotFoundError("Video");

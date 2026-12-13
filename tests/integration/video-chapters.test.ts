@@ -1,57 +1,55 @@
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, it } from "node:test";
-import type { FastifyInstance } from "fastify";
-import { buildApp } from "../../src/app";
-import { DrizzleChaptersRepository } from "@features/chapters/infra/storage/drizzle-repository";
-import { db } from "@shared/db/index";
-import {
-  closeTestDatabase,
-  insertVideo,
-  insertVideoChapters,
-  prepareTestDatabase,
-  resetTestDatabase,
-} from "../helpers/database";
-import { createFakeChapterGenerator } from "../helpers/chapter-generator";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { Chapter } from "@features/chapters/domain/chapter";
+import { Video } from "@features/videos/domain/video";
+import { buildInMemoryApp } from "../helpers/app";
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
-describe("Video chapters API (integration)", () => {
-  let app: FastifyInstance;
-  const fake = createFakeChapterGenerator();
-  const chaptersRepository = new DrizzleChaptersRepository(db);
-
-  before(async () => {
-    await prepareTestDatabase();
-
-    app = await buildApp({
-      logger: false,
-      registerDocs: false,
-      chapterGenerator: fake.chapterGenerator,
-    });
-    await app.ready();
+function makeVideo(id = "video-id") {
+  return Video.toEntity({
+    id,
+    createdBy: "test-user-id",
+    createdAt: new Date("2024-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    videoUrl: VIDEO_URL,
+    videoId: "dQw4w9WgXcQ",
   });
+}
+
+function makeChapter(videoId: string, content = "00:00 Introdução") {
+  return Chapter.toEntity({
+    id: "chapter-id",
+    videoId,
+    content,
+    createdAt: new Date("2024-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+  });
+}
+
+describe("Video chapters API (integration)", () => {
+  let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
 
   beforeEach(async () => {
-    await resetTestDatabase();
-    fake.calls.length = 0;
+    context = await buildInMemoryApp();
   });
 
-  after(async () => {
-    await app.close();
-    await closeTestDatabase();
+  afterEach(async () => {
+    await context.app.close();
   });
 
   describe("POST /api/v1/videos/:id/chapters", () => {
     it("generates and stores chapters for the video URL", async () => {
-      const video = await insertVideo({ videoUrl: VIDEO_URL });
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
       });
 
       assert.equal(response.statusCode, 201);
-      assert.deepEqual(fake.calls, [VIDEO_URL]);
+      assert.deepEqual(context.chapterGenerator.calls, [VIDEO_URL]);
 
       const body = response.json();
 
@@ -64,27 +62,31 @@ describe("Video chapters API (integration)", () => {
       assert.ok(body.createdAt);
       assert.ok(body.updatedAt);
 
-      const persisted = await chaptersRepository.getChaptersByVideoId(video.id);
+      const persisted =
+        await context.repositories.chaptersRepository.getChaptersByVideoId(
+          video.id,
+        );
 
       assert.equal(persisted?.content, body.content);
     });
 
     it("returns 404 when the video does not exist", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: "/api/v1/videos/missing-video/chapters",
       });
 
       assert.equal(response.statusCode, 404);
       assert.deepEqual(response.json(), { message: "Video not found." });
-      assert.deepEqual(fake.calls, []);
+      assert.deepEqual(context.chapterGenerator.calls, []);
     });
 
     it("returns 409 when the video already has active chapters", async () => {
-      const video = await insertVideo();
-      await insertVideoChapters(video.id);
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
+      context.repositories.chaptersRepository.seed(makeChapter(video.id));
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
       });
@@ -93,31 +95,35 @@ describe("Video chapters API (integration)", () => {
       assert.deepEqual(response.json(), {
         message: "Video already has chapters.",
       });
-      assert.deepEqual(fake.calls, []);
+      assert.deepEqual(context.chapterGenerator.calls, []);
     });
 
     it("allows new chapters after the previous ones were deleted", async () => {
-      const video = await insertVideo();
-      await insertVideoChapters(video.id, { deletedAt: new Date() });
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
+      context.repositories.chaptersRepository.seed(makeChapter(video.id), {
+        deletedAt: new Date(),
+      });
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
       });
 
       assert.equal(response.statusCode, 201);
-      assert.equal(fake.calls.length, 1);
+      assert.equal(context.chapterGenerator.calls.length, 1);
     });
   });
 
   describe("GET /api/v1/videos/:id/chapters", () => {
     it("returns the active chapters", async () => {
-      const video = await insertVideo();
-      await insertVideoChapters(video.id, {
-        content: "00:00 Capítulo salvo",
-      });
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
+      context.repositories.chaptersRepository.seed(
+        makeChapter(video.id, "00:00 Capítulo salvo"),
+      );
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/chapters`,
       });
@@ -128,7 +134,7 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 404 when the video does not exist", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: "/api/v1/videos/missing-video/chapters",
       });
@@ -138,9 +144,10 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 404 when the video has no active chapters", async () => {
-      const video = await insertVideo();
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/chapters`,
       });
@@ -152,10 +159,12 @@ describe("Video chapters API (integration)", () => {
 
   describe("DELETE /api/v1/videos/:id/chapters", () => {
     it("soft deletes the chapters and allows generating new ones", async () => {
-      const video = await insertVideo();
-      const chapters = await insertVideoChapters(video.id);
+      const video = makeVideo();
+      const chapters = makeChapter(video.id);
+      context.repositories.videosRepository.seed(video);
+      context.repositories.chaptersRepository.seed(chapters);
 
-      const deleteResponse = await app.inject({
+      const deleteResponse = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/chapters`,
       });
@@ -163,14 +172,14 @@ describe("Video chapters API (integration)", () => {
       assert.equal(deleteResponse.statusCode, 204);
       assert.equal(deleteResponse.body, "");
 
-      const getResponse = await app.inject({
+      const getResponse = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/chapters`,
       });
 
       assert.equal(getResponse.statusCode, 404);
 
-      const recreatedResponse = await app.inject({
+      const recreatedResponse = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
       });
@@ -180,7 +189,7 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 404 when the video does not exist", async () => {
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "DELETE",
         url: "/api/v1/videos/missing-video/chapters",
       });
@@ -190,9 +199,10 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 404 when there are no active chapters", async () => {
-      const video = await insertVideo();
+      const video = makeVideo();
+      context.repositories.videosRepository.seed(video);
 
-      const response = await app.inject({
+      const response = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/chapters`,
       });

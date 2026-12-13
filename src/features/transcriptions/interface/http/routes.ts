@@ -5,11 +5,11 @@ import {
   notFoundResponseSchema,
   validationErrorResponseSchema,
 } from "@shared/utils/http-schema";
-import { videoParamsSchema } from "@features/videos/schema";
+import { videoParamsSchema } from "@features/videos/interface/http/schemas";
 import {
   conflictResponseSchema,
   videoTranscriptionResponseSchema,
-} from "../../schema";
+} from "./schemas";
 import { CreateVideoTranscriptionHandler } from "./handlers/create-video-transcription-handler";
 import { DeleteVideoTranscriptionHandler } from "./handlers/delete-video-transcription-handler";
 import { GetVideoTranscriptionHandler } from "./handlers/get-video-transcription-handler";

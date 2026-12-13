@@ -10,7 +10,7 @@ import {
   listVideosResponseSchema,
   videoParamsSchema,
   videoResponseSchema,
-} from "../../schema";
+} from "./schemas";
 import { CreateVideoHandler } from "./handlers/create-video-handler";
 import { GetVideoByIdHandler } from "./handlers/get-video-by-id-handler";
 import { ListVideosHandler } from "./handlers/list-videos-handler";

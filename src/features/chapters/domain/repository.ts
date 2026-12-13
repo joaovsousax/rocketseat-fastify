@@ -1,14 +1,9 @@
-import type { VideoChapterRow } from "./infra/storage/table";
-
-export type ChaptersProjection = Pick<
-  VideoChapterRow,
-  "id" | "videoId" | "content" | "createdAt" | "updatedAt"
->;
+import type { Chapter } from "./chapter";
 
 export interface ChaptersRepository {
-  getChaptersByVideoId(videoId: string): Promise<ChaptersProjection | undefined>;
-  createChapters(videoId: string, content: string): Promise<ChaptersProjection>;
-  deleteChapters(videoId: string): Promise<ChaptersProjection | undefined>;
+  getChaptersByVideoId(videoId: string): Promise<Chapter | undefined>;
+  createChapters(chapter: Chapter): Promise<Chapter>;
+  deleteChapters(videoId: string): Promise<Chapter | undefined>;
 }
 
-export type { VideoChapterRow };
+export type { Chapter };

@@ -1,6 +1,6 @@
 import { isNull } from "drizzle-orm";
 import { pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import { videos } from "@features/videos/infra/storage/table";
+import { videos } from "@features/videos/infra/storage/tables";
 
 export const videoTranscriptions = pgTable(
   "video_transcriptions",
