@@ -35,6 +35,10 @@ import { ListVideosUseCase } from "@features/videos/application/list-videos-use-
 import type { VideosRepository } from "@features/videos/domain/repository";
 import { DrizzleVideosRepository } from "@features/videos/infra/storage/drizzle-repository";
 import { videoRoutes } from "@features/videos/interface/http/routes";
+import { SignUpUseCase } from "@features/auth/application/sign-up-use-case";
+import type { UsersRepository } from "@features/users/domain/repository";
+import { DrizzleUsersRepository } from "@features/users/infra/storage/drizzle-repository";
+import { authRoutes } from "@features/auth/interface/http/routes";
 import { db } from "@shared/db/index";
 import { UserPayload } from "@shared/types/fastify";
 
@@ -54,6 +58,7 @@ type BuildAppOptions = {
   videosRepository?: VideosRepository;
   transcriptionsRepository?: TranscriptionsRepository;
   chaptersRepository?: ChaptersRepository;
+  usersRepository?: UsersRepository;
 };
 
 function mapDatabaseErrorCause(error: Error) {
@@ -82,11 +87,14 @@ export async function buildApp(options: BuildAppOptions = {}) {
     videosRepository = new DrizzleVideosRepository(db),
     transcriptionsRepository = new DrizzleTranscriptionsRepository(db),
     chaptersRepository = new DrizzleChaptersRepository(db),
+    usersRepository = new DrizzleUsersRepository(db),
   } = options;
 
   const createVideoUseCase = new CreateVideoUseCase({ videosRepository });
   const getVideoByIdUseCase = new GetVideoByIdUseCase({ videosRepository });
   const listVideosUseCase = new ListVideosUseCase({ videosRepository });
+
+  const signUpUseCase = new SignUpUseCase({ usersRepository });
 
   const createVideoTranscriptionUseCase = new CreateVideoTranscriptionUseCase({
     videosRepository,
@@ -182,6 +190,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   app.decorate("createVideoChaptersUseCase", createVideoChaptersUseCase);
   app.decorate("getVideoChaptersUseCase", getVideoChaptersUseCase);
   app.decorate("deleteVideoChaptersUseCase", deleteVideoChaptersUseCase);
+  app.decorate("signUpUseCase", signUpUseCase);
   app.decorateRequest("user", null as unknown as UserPayload);
 
   app.addHook("onRequest", async (request) => {
@@ -217,6 +226,10 @@ export async function buildApp(options: BuildAppOptions = {}) {
             name: "Chapters",
             description: "Generate, list and delete video chapters.",
           },
+          {
+            name: "Auth",
+            description: "Authentication and user management.",
+          },
         ],
       },
       transform: jsonSchemaTransform,
@@ -233,6 +246,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(videoRoutes);
   await app.register(videoTranscriptionRoutes);
   await app.register(videoChapterRoutes);
+  await app.register(authRoutes);
 
   return app;
 }

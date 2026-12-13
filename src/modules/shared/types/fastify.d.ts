@@ -8,6 +8,7 @@ import type { GetVideoTranscriptionUseCase } from "@features/transcriptions/appl
 import type { CreateVideoUseCase } from "@features/videos/application/create-video-use-case";
 import type { GetVideoByIdUseCase } from "@features/videos/application/get-video-by-id-use-case";
 import type { ListVideosUseCase } from "@features/videos/application/list-videos-use-case";
+import type { SignUpUseCase } from "@features/auth/application/sign-up-use-case";
 
 export interface UserPayload {
   id: string;
@@ -26,6 +27,7 @@ declare module "fastify" {
     createVideoChaptersUseCase: CreateVideoChaptersUseCase;
     getVideoChaptersUseCase: GetVideoChaptersUseCase;
     deleteVideoChaptersUseCase: DeleteVideoChaptersUseCase;
+    signUpUseCase: SignUpUseCase;
   }
 
   interface FastifyRequest {
