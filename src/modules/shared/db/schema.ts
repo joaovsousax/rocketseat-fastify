@@ -10,3 +10,6 @@ export type { VideoTranscriptionRow } from "../../../features/transcriptions/inf
 
 export { videoChapters } from "../../../features/chapters/infra/storage/tables";
 export type { VideoChapterRow } from "../../../features/chapters/infra/storage/tables";
+
+export { users } from "../../../features/users/infra/storage/tables";
+export type { UserRow } from "../../../features/users/infra/storage/tables";

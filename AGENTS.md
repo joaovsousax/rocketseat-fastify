@@ -1,0 +1,4 @@
+# Environment Rules (Windows)
+
+- We're on Windows, but ALWAYS use relative paths from the project root with forward slashes (`/`), for example: `src/features/users/infra/storage`.
+- NEVER pass absolute paths starting with `C:\` to file tools.
