@@ -4,14 +4,21 @@ import {
   validationErrorResponseSchema,
 } from "@shared/utils/http-schema";
 import {
+  signInBodySchema,
+  signInResponseSchema,
   signUpBodySchema,
   signUpResponseSchema,
 } from "./schemas";
+import { SignInHandler } from "./handlers/sign-in-handler";
 import { SignUpHandler } from "./handlers/sign-up-handler";
 
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   const signUpHandler = new SignUpHandler({
     signUpUseCase: app.signUpUseCase,
+  });
+
+  const signInHandler = new SignInHandler({
+    signInUseCase: app.signInUseCase,
   });
 
   app.post(
@@ -26,10 +33,31 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         response: {
           201: signUpResponseSchema,
           400: validationErrorResponseSchema,
+          409: errorResponseSchema,
           500: errorResponseSchema,
         },
       },
     },
     signUpHandler.handle.bind(signUpHandler),
+  );
+
+  app.post(
+    "/api/v2/auth/sign-in",
+    {
+      schema: {
+        tags: ["Auth"],
+        summary: "Sign in",
+        description: "Authenticates a user with email and password.",
+        operationId: "signIn",
+        body: signInBodySchema,
+        response: {
+          200: signInResponseSchema,
+          400: validationErrorResponseSchema,
+          401: errorResponseSchema,
+          500: errorResponseSchema,
+        },
+      },
+    },
+    signInHandler.handle.bind(signInHandler),
   );
 };

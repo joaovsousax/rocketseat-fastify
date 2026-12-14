@@ -5,6 +5,8 @@ import type { Transcription } from "@features/transcriptions/domain/transcriptio
 import type { TranscriptionsRepository } from "@features/transcriptions/domain/repository";
 import type { Video } from "@features/videos/domain/video";
 import type { VideosRepository } from "@features/videos/domain/repository";
+import type { User } from "@features/users/domain/user";
+import type { UsersRepository } from "@features/users/domain/repository";
 
 type StoredChapter = {
   chapter: Chapter;
@@ -192,10 +194,43 @@ export class InMemoryTranscriptionsRepository
   }
 }
 
+export class InMemoryUsersRepository implements UsersRepository {
+  private readonly users = new Map<string, User>();
+
+  async createUser(user: User): Promise<User> {
+    this.users.set(user.id, user);
+    return user;
+  }
+
+  async findByEmail(email: string): Promise<User | undefined> {
+    for (const user of this.users.values()) {
+      if (user.email === email) {
+        return user;
+      }
+    }
+    return undefined;
+  }
+
+  seed(...users: User[]): void {
+    for (const user of users) {
+      this.users.set(user.id, user);
+    }
+  }
+
+  clear(): void {
+    this.users.clear();
+  }
+
+  get size(): number {
+    return this.users.size;
+  }
+}
+
 export function createInMemoryRepositories() {
   return {
     videosRepository: new InMemoryVideosRepository(),
     chaptersRepository: new InMemoryChaptersRepository(),
     transcriptionsRepository: new InMemoryTranscriptionsRepository(),
+    usersRepository: new InMemoryUsersRepository(),
   };
 }

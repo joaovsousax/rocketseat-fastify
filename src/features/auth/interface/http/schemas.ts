@@ -53,3 +53,23 @@ export const signUpResponseSchema = z.object({
     description: "Whether the user account is active.",
   }),
 }).meta({ description: "Created user." });
+
+export const signInBodySchema = z.object({
+  email: z.email().meta({
+    description: "Email address of the user.",
+    examples: ["john.doe@example.com"],
+  }),
+  password: z.string().min(1).meta({
+    description: "Password for the account.",
+    examples: ["securePassword123"],
+  }),
+});
+
+export type SignInBody = z.infer<typeof signInBodySchema>;
+
+export const signInResponseSchema = z.object({
+  token: z.string().meta({
+    description: "JWT access token.",
+    examples: ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
+  }),
+}).meta({ description: "Authentication response with JWT token." });

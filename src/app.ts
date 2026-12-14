@@ -35,6 +35,7 @@ import { ListVideosUseCase } from "@features/videos/application/list-videos-use-
 import type { VideosRepository } from "@features/videos/domain/repository";
 import { DrizzleVideosRepository } from "@features/videos/infra/storage/drizzle-repository";
 import { videoRoutes } from "@features/videos/interface/http/routes";
+import { SignInUseCase } from "@features/auth/application/sign-in-use-case";
 import { SignUpUseCase } from "@features/auth/application/sign-up-use-case";
 import type { UsersRepository } from "@features/users/domain/repository";
 import { DrizzleUsersRepository } from "@features/users/infra/storage/drizzle-repository";
@@ -95,6 +96,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   const listVideosUseCase = new ListVideosUseCase({ videosRepository });
 
   const signUpUseCase = new SignUpUseCase({ usersRepository });
+  const signInUseCase = new SignInUseCase({ usersRepository });
 
   const createVideoTranscriptionUseCase = new CreateVideoTranscriptionUseCase({
     videosRepository,
@@ -169,6 +171,15 @@ export async function buildApp(options: BuildAppOptions = {}) {
         return reply.status(error.statusCode).send({ message: error.message });
       }
 
+      // Handle specific auth errors
+      if (error.message === "Invalid email or password.") {
+        return reply.status(401).send({ message: error.message });
+      }
+
+      if (error.message === "Email already registered.") {
+        return reply.status(409).send({ message: error.message });
+      }
+
       app.log.error(error);
 
       return reply.status(500).send({ message: error.message });
@@ -191,6 +202,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   app.decorate("getVideoChaptersUseCase", getVideoChaptersUseCase);
   app.decorate("deleteVideoChaptersUseCase", deleteVideoChaptersUseCase);
   app.decorate("signUpUseCase", signUpUseCase);
+  app.decorate("signInUseCase", signInUseCase);
   app.decorateRequest("user", null as unknown as UserPayload);
 
   app.addHook("onRequest", async (request) => {

@@ -1,5 +1,7 @@
 import type { UsersRepository } from "@features/users/domain/repository";
 import { User } from "@features/users/domain/user";
+import { hashPassword } from "@shared/utils/password";
+import { EntityAlreadyExistsError } from "@shared/exceptions";
 
 type SignUpUseCaseDeps = {
   usersRepository: UsersRepository;
@@ -33,14 +35,16 @@ export class SignUpUseCase {
     const existingUser = await this.usersRepository.findByEmail(input.email);
 
     if (existingUser) {
-      throw new Error("Email already registered.");
+      throw new EntityAlreadyExistsError("Email already registered.");
     }
+
+    const passwordHash = await hashPassword(input.password);
 
     const user = User.create({
       firstName: input.firstName,
       lastName: input.lastName,
       email: input.email,
-      password: input.password,
+      password: passwordHash,
     });
 
     await this.usersRepository.createUser(user);

@@ -6,6 +6,8 @@ process.env.DOTENV_QUIET = "true";
 dotenv.config({ path: ".env.local" });
 dotenv.config();
 
+process.env.JWT_SECRET = "test-jwt-secret-for-unit-tests";
+
 const configuredUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
 if (!configuredUrl) {

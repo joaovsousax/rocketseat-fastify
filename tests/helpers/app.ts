@@ -5,6 +5,7 @@ import {
   createInMemoryRepositories,
   type InMemoryChaptersRepository,
   type InMemoryTranscriptionsRepository,
+  type InMemoryUsersRepository,
   type InMemoryVideosRepository,
 } from "./in-memory-repositories";
 import { createFakeTranscriber } from "./transcriber";
@@ -15,6 +16,7 @@ type InMemoryApp = {
     videosRepository: InMemoryVideosRepository;
     chaptersRepository: InMemoryChaptersRepository;
     transcriptionsRepository: InMemoryTranscriptionsRepository;
+    usersRepository: InMemoryUsersRepository;
   };
   transcriber: ReturnType<typeof createFakeTranscriber>;
   chapterGenerator: ReturnType<typeof createFakeChapterGenerator>;
