@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
+import jwt from "jsonwebtoken";
 import { buildApp } from "../../src/app";
+import { User } from "@features/users/domain/user";
+import { hashPassword } from "@shared/utils/password";
 import {
   closeTestDatabase,
   prepareTestDatabase,
@@ -11,8 +14,49 @@ import {
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 const VIDEO_ID = "dQw4w9WgXcQ";
 
+async function createTestUserAndToken(app: FastifyInstance) {
+  const user = User.create({
+    firstName: "John",
+    lastName: "Doe",
+    email: "john.doe@example.com",
+    password: await hashPassword("securePassword123"),
+  });
+
+  await app.inject({
+    method: "POST",
+    url: "/api/v2/auth/sign-up",
+    payload: {
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      password: "securePassword123",
+      confirmPassword: "securePassword123",
+    },
+  });
+
+  const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
+
+  const token = jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+    },
+    jwtSecret,
+    { expiresIn: "7d" },
+  );
+
+  return { token, user };
+}
+
+function authHeaders(token: string) {
+  return { authorization: `Bearer ${token}` };
+}
+
 describe("Videos API (E2E)", () => {
   let app: FastifyInstance;
+  let auth: Awaited<ReturnType<typeof createTestUserAndToken>>;
 
   before(async () => {
     await prepareTestDatabase();
@@ -23,6 +67,7 @@ describe("Videos API (E2E)", () => {
 
   beforeEach(async () => {
     await resetTestDatabase();
+    auth = await createTestUserAndToken(app);
   });
 
   after(async () => {
@@ -35,6 +80,7 @@ describe("Videos API (E2E)", () => {
       method: "POST",
       url: "/api/v2/video",
       payload: { url: VIDEO_URL },
+      headers: authHeaders(auth.token),
     });
 
     assert.equal(createResponse.statusCode, 201);
@@ -44,11 +90,12 @@ describe("Videos API (E2E)", () => {
 
     assert.equal(createdVideo.videoUrl, VIDEO_URL);
     assert.equal(createdVideo.videoId, VIDEO_ID);
-    assert.equal(createdVideo.createdBy, "mock-id");
+    assert.equal(createdVideo.createdBy, auth.user.id);
 
     const listResponse = await app.inject({
       method: "GET",
       url: "/api/v2/video",
+      headers: authHeaders(auth.token),
     });
 
     assert.equal(listResponse.statusCode, 200);
@@ -58,6 +105,7 @@ describe("Videos API (E2E)", () => {
     const getResponse = await app.inject({
       method: "GET",
       url: `/api/v2/video/${createdVideo.id}`,
+      headers: authHeaders(auth.token),
     });
 
     assert.equal(getResponse.statusCode, 200);
@@ -68,6 +116,7 @@ describe("Videos API (E2E)", () => {
     const response = await app.inject({
       method: "GET",
       url: "/api/v2/video/unknown-id",
+      headers: authHeaders(auth.token),
     });
 
     assert.equal(response.statusCode, 404);
@@ -79,6 +128,7 @@ describe("Videos API (E2E)", () => {
       method: "POST",
       url: "/api/v2/video",
       payload: { url: "not-a-url" },
+      headers: authHeaders(auth.token),
     });
 
     assert.equal(response.statusCode, 400);

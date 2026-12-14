@@ -42,6 +42,7 @@ import { DrizzleUsersRepository } from "@features/users/infra/storage/drizzle-re
 import { authRoutes } from "@features/auth/interface/http/routes";
 import { db } from "@shared/db/index";
 import { UserPayload } from "@shared/types/fastify";
+import { authMiddleware } from "@features/auth/interface/http/middleware/auth-middleware";
 
 type DatabaseErrorCause = Error & {
   code?: string;
@@ -205,13 +206,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   app.decorate("signInUseCase", signInUseCase);
   app.decorateRequest("user", null as unknown as UserPayload);
 
-  app.addHook("onRequest", async (request) => {
-    request.user = {
-      id: "mock-id",
-      name: "Mock name",
-      email: "mock@mail.co",
-    };
-  });
+  app.addHook("onRequest", authMiddleware);
 
   if (registerDocs) {
     await app.register(swagger, {

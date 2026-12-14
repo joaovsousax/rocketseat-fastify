@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { Transcription } from "@features/transcriptions/domain/transcription";
 import { Video } from "@features/videos/domain/video";
-import { buildInMemoryApp } from "../helpers/app";
+import { buildInMemoryApp, createTestUserAndToken, authHeaders } from "../helpers/app";
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
-function makeVideo(id = "video-id") {
+function makeVideo(id = "video-id", createdBy = "test-user-id") {
   return Video.toEntity({
     id,
-    createdBy: "test-user-id",
+    createdBy,
     createdAt: new Date("2024-01-01T00:00:00.000Z"),
     updatedAt: new Date("2024-01-01T00:00:00.000Z"),
     videoUrl: VIDEO_URL,
@@ -29,11 +29,13 @@ function makeTranscription(videoId: string, content = "Transcrição existente."
 
 describe("Video transcriptions API (integration)", () => {
   let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
+  let auth: Awaited<ReturnType<typeof createTestUserAndToken>>;
 
   beforeEach(async () => {
     context = await buildInMemoryApp({
       transcriptionContent: "Transcrição de teste em pt-BR.",
     });
+    auth = await createTestUserAndToken(context.repositories);
   });
 
   afterEach(async () => {
@@ -42,12 +44,13 @@ describe("Video transcriptions API (integration)", () => {
 
   describe("POST /api/v1/videos/:id/transcriptions", () => {
     it("generates and stores a transcription for the video URL", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 201);
@@ -73,6 +76,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: "/api/v1/videos/missing-video/transcriptions",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -81,7 +85,7 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 409 when the video already has an active transcription", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.transcriptionsRepository.seed(
         makeTranscription(video.id),
@@ -90,6 +94,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 409);
@@ -100,7 +105,7 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("allows a new transcription after the previous one was deleted", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.transcriptionsRepository.seed(
         makeTranscription(video.id),
@@ -110,6 +115,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 201);
@@ -119,7 +125,7 @@ describe("Video transcriptions API (integration)", () => {
 
   describe("GET /api/v1/videos/:id/transcriptions", () => {
     it("returns the active transcription", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.transcriptionsRepository.seed(
         makeTranscription(video.id, "Transcrição salva."),
@@ -128,6 +134,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 200);
@@ -139,6 +146,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "GET",
         url: "/api/v1/videos/missing-video/transcriptions",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -146,12 +154,13 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 404 when the video has no active transcription", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -163,7 +172,7 @@ describe("Video transcriptions API (integration)", () => {
 
   describe("DELETE /api/v1/videos/:id/transcriptions", () => {
     it("soft deletes the transcription and allows generating another one", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       const transcription = makeTranscription(video.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.transcriptionsRepository.seed(transcription);
@@ -171,6 +180,7 @@ describe("Video transcriptions API (integration)", () => {
       const deleteResponse = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(deleteResponse.statusCode, 204);
@@ -179,6 +189,7 @@ describe("Video transcriptions API (integration)", () => {
       const getResponse = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(getResponse.statusCode, 404);
@@ -186,6 +197,7 @@ describe("Video transcriptions API (integration)", () => {
       const recreatedResponse = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(recreatedResponse.statusCode, 201);
@@ -196,6 +208,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "DELETE",
         url: "/api/v1/videos/missing-video/transcriptions",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -203,12 +216,13 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 404 when there is no active transcription", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);

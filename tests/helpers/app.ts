@@ -1,5 +1,8 @@
 import type { FastifyInstance } from "fastify";
+import jwt from "jsonwebtoken";
 import { buildApp } from "../../src/app";
+import { User } from "@features/users/domain/user";
+import { hashPassword } from "@shared/utils/password";
 import { createFakeChapterGenerator } from "./chapter-generator";
 import {
   createInMemoryRepositories,
@@ -9,6 +12,62 @@ import {
   type InMemoryVideosRepository,
 } from "./in-memory-repositories";
 import { createFakeTranscriber } from "./transcriber";
+
+export interface TestAuth {
+  token: string;
+  user: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+export async function createTestUserAndToken(
+  repositories: Awaited<ReturnType<typeof createInMemoryRepositories>>,
+  overrides: Partial<{
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+  }> = {},
+): Promise<TestAuth> {
+  const user = User.create({
+    firstName: overrides.firstName ?? "John",
+    lastName: overrides.lastName ?? "Doe",
+    email: overrides.email ?? "john.doe@example.com",
+    password: await hashPassword(overrides.password ?? "securePassword123"),
+  });
+
+  repositories.usersRepository.seed(user);
+
+  const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
+
+  const token = jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+    },
+    jwtSecret,
+    { expiresIn: "7d" },
+  );
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+    },
+  };
+}
+
+export function authHeaders(token: string) {
+  return { authorization: `Bearer ${token}` };
+}
 
 type InMemoryApp = {
   app: FastifyInstance;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { Video } from "@features/videos/domain/video";
-import { buildInMemoryApp } from "../helpers/app";
+import { buildInMemoryApp, createTestUserAndToken, authHeaders } from "../helpers/app";
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 const VIDEO_ID = "dQw4w9WgXcQ";
@@ -9,10 +9,10 @@ const VIDEO_ID = "dQw4w9WgXcQ";
 const OLDER = new Date("2024-01-01T00:00:00.000Z");
 const NEWER = new Date("2024-02-01T00:00:00.000Z");
 
-function makeVideo(id: string, createdAt: Date) {
+function makeVideo(id: string, createdAt: Date, createdBy: string) {
   return Video.toEntity({
     id,
-    createdBy: "test-user-id",
+    createdBy,
     createdAt,
     updatedAt: createdAt,
     videoUrl: VIDEO_URL,
@@ -22,9 +22,11 @@ function makeVideo(id: string, createdAt: Date) {
 
 describe("Videos API (integration)", () => {
   let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
+  let auth: Awaited<ReturnType<typeof createTestUserAndToken>>;
 
   beforeEach(async () => {
     context = await buildInMemoryApp();
+    auth = await createTestUserAndToken(context.repositories);
   });
 
   afterEach(async () => {
@@ -37,13 +39,14 @@ describe("Videos API (integration)", () => {
         method: "POST",
         url: "/api/v2/video",
         payload: { url: VIDEO_URL },
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 201);
 
       const body = response.json();
 
-      assert.equal(body.createdBy, "mock-id");
+      assert.equal(body.createdBy, auth.user.id);
       assert.equal(body.videoUrl, VIDEO_URL);
       assert.equal(body.videoId, VIDEO_ID);
       assert.ok(!Number.isNaN(Date.parse(body.createdAt)));
@@ -55,6 +58,7 @@ describe("Videos API (integration)", () => {
         method: "POST",
         url: "/api/v2/video",
         payload: { url: "not-a-url" },
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 400);
@@ -68,6 +72,7 @@ describe("Videos API (integration)", () => {
       const response = await context.app.inject({
         method: "GET",
         url: "/api/v2/video",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 200);
@@ -76,13 +81,14 @@ describe("Videos API (integration)", () => {
 
     it("returns videos ordered by creation date using the video contract", async () => {
       context.repositories.videosRepository.seed(
-        makeVideo("older", OLDER),
-        makeVideo("newer", NEWER),
+        makeVideo("older", OLDER, auth.user.id),
+        makeVideo("newer", NEWER, auth.user.id),
       );
 
       const response = await context.app.inject({
         method: "GET",
         url: "/api/v2/video",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 200);
@@ -106,12 +112,13 @@ describe("Videos API (integration)", () => {
 
   describe("GET /api/v2/video/:id", () => {
     it("returns the video using the video contract", async () => {
-      const video = makeVideo("video-2", OLDER);
+      const video = makeVideo("video-2", OLDER, auth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "GET",
         url: "/api/v2/video/video-2",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 200);
@@ -127,6 +134,7 @@ describe("Videos API (integration)", () => {
       const response = await context.app.inject({
         method: "GET",
         url: "/api/v2/video/unknown-id",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);

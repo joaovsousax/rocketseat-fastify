@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { Chapter } from "@features/chapters/domain/chapter";
 import { Video } from "@features/videos/domain/video";
-import { buildInMemoryApp } from "../helpers/app";
+import { buildInMemoryApp, createTestUserAndToken, authHeaders } from "../helpers/app";
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
-function makeVideo(id = "video-id") {
+function makeVideo(id = "video-id", createdBy = "test-user-id") {
   return Video.toEntity({
     id,
-    createdBy: "test-user-id",
+    createdBy,
     createdAt: new Date("2024-01-01T00:00:00.000Z"),
     updatedAt: new Date("2024-01-01T00:00:00.000Z"),
     videoUrl: VIDEO_URL,
@@ -29,9 +29,11 @@ function makeChapter(videoId: string, content = "00:00 Introdução") {
 
 describe("Video chapters API (integration)", () => {
   let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
+  let auth: Awaited<ReturnType<typeof createTestUserAndToken>>;
 
   beforeEach(async () => {
     context = await buildInMemoryApp();
+    auth = await createTestUserAndToken(context.repositories);
   });
 
   afterEach(async () => {
@@ -40,12 +42,13 @@ describe("Video chapters API (integration)", () => {
 
   describe("POST /api/v1/videos/:id/chapters", () => {
     it("generates and stores chapters for the video URL", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 201);
@@ -74,6 +77,7 @@ describe("Video chapters API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: "/api/v1/videos/missing-video/chapters",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -82,13 +86,14 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 409 when the video already has active chapters", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.chaptersRepository.seed(makeChapter(video.id));
 
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 409);
@@ -99,7 +104,7 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("allows new chapters after the previous ones were deleted", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.chaptersRepository.seed(makeChapter(video.id), {
         deletedAt: new Date(),
@@ -108,6 +113,7 @@ describe("Video chapters API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 201);
@@ -117,7 +123,7 @@ describe("Video chapters API (integration)", () => {
 
   describe("GET /api/v1/videos/:id/chapters", () => {
     it("returns the active chapters", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.chaptersRepository.seed(
         makeChapter(video.id, "00:00 Capítulo salvo"),
@@ -126,6 +132,7 @@ describe("Video chapters API (integration)", () => {
       const response = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 200);
@@ -137,6 +144,7 @@ describe("Video chapters API (integration)", () => {
       const response = await context.app.inject({
         method: "GET",
         url: "/api/v1/videos/missing-video/chapters",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -144,12 +152,13 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 404 when the video has no active chapters", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -159,7 +168,7 @@ describe("Video chapters API (integration)", () => {
 
   describe("DELETE /api/v1/videos/:id/chapters", () => {
     it("soft deletes the chapters and allows generating new ones", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       const chapters = makeChapter(video.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.chaptersRepository.seed(chapters);
@@ -167,6 +176,7 @@ describe("Video chapters API (integration)", () => {
       const deleteResponse = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(deleteResponse.statusCode, 204);
@@ -175,6 +185,7 @@ describe("Video chapters API (integration)", () => {
       const getResponse = await context.app.inject({
         method: "GET",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(getResponse.statusCode, 404);
@@ -182,6 +193,7 @@ describe("Video chapters API (integration)", () => {
       const recreatedResponse = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(recreatedResponse.statusCode, 201);
@@ -192,6 +204,7 @@ describe("Video chapters API (integration)", () => {
       const response = await context.app.inject({
         method: "DELETE",
         url: "/api/v1/videos/missing-video/chapters",
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -199,12 +212,13 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 404 when there are no active chapters", async () => {
-      const video = makeVideo();
+      const video = makeVideo("video-id", auth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
       });
 
       assert.equal(response.statusCode, 404);
