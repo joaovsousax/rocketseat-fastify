@@ -30,12 +30,14 @@ function makeTranscription(videoId: string, content = "Transcrição existente."
 describe("Video transcriptions API (integration)", () => {
   let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
   let auth: Awaited<ReturnType<typeof createTestUserAndToken>>;
+  let adminAuth: Awaited<ReturnType<typeof createTestUserAndToken>>;
 
   beforeEach(async () => {
     context = await buildInMemoryApp({
       transcriptionContent: "Transcrição de teste em pt-BR.",
     });
     auth = await createTestUserAndToken(context.repositories);
+    adminAuth = await createTestUserAndToken(context.repositories, { role: "admin", email: "admin@example.com" });
   });
 
   afterEach(async () => {
@@ -44,13 +46,13 @@ describe("Video transcriptions API (integration)", () => {
 
   describe("POST /api/v1/videos/:id/transcriptions", () => {
     it("generates and stores a transcription for the video URL", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 201);
@@ -76,7 +78,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: "/api/v1/videos/missing-video/transcriptions",
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -85,7 +87,7 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 409 when the video already has an active transcription", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.transcriptionsRepository.seed(
         makeTranscription(video.id),
@@ -94,7 +96,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 409);
@@ -105,7 +107,7 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("allows a new transcription after the previous one was deleted", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.transcriptionsRepository.seed(
         makeTranscription(video.id),
@@ -115,11 +117,25 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 201);
       assert.equal(context.transcriber.calls.length, 1);
+    });
+
+    it("returns 403 when user is not admin", async () => {
+      const video = makeVideo("video-id", adminAuth.user.id);
+      context.repositories.videosRepository.seed(video);
+
+      const response = await context.app.inject({
+        method: "POST",
+        url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(auth.token),
+      });
+
+      assert.equal(response.statusCode, 403);
+      assert.equal(response.json().message, "Forbidden. Admin role required for this operation.");
     });
   });
 
@@ -172,7 +188,7 @@ describe("Video transcriptions API (integration)", () => {
 
   describe("DELETE /api/v1/videos/:id/transcriptions", () => {
     it("soft deletes the transcription and allows generating another one", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       const transcription = makeTranscription(video.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.transcriptionsRepository.seed(transcription);
@@ -180,7 +196,7 @@ describe("Video transcriptions API (integration)", () => {
       const deleteResponse = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/transcriptions`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(deleteResponse.statusCode, 204);
@@ -197,7 +213,7 @@ describe("Video transcriptions API (integration)", () => {
       const recreatedResponse = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/transcriptions`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(recreatedResponse.statusCode, 201);
@@ -208,7 +224,7 @@ describe("Video transcriptions API (integration)", () => {
       const response = await context.app.inject({
         method: "DELETE",
         url: "/api/v1/videos/missing-video/transcriptions",
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -216,8 +232,26 @@ describe("Video transcriptions API (integration)", () => {
     });
 
     it("returns 404 when there is no active transcription", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       context.repositories.videosRepository.seed(video);
+
+      const response = await context.app.inject({
+        method: "DELETE",
+        url: `/api/v1/videos/${video.id}/transcriptions`,
+        headers: authHeaders(adminAuth.token),
+      });
+
+      assert.equal(response.statusCode, 404);
+      assert.deepEqual(response.json(), {
+        message: "Transcription not found.",
+      });
+    });
+
+    it("returns 403 when user is not admin", async () => {
+      const video = makeVideo("video-id", adminAuth.user.id);
+      const transcription = makeTranscription(video.id);
+      context.repositories.videosRepository.seed(video);
+      context.repositories.transcriptionsRepository.seed(transcription);
 
       const response = await context.app.inject({
         method: "DELETE",
@@ -225,10 +259,8 @@ describe("Video transcriptions API (integration)", () => {
         headers: authHeaders(auth.token),
       });
 
-      assert.equal(response.statusCode, 404);
-      assert.deepEqual(response.json(), {
-        message: "Transcription not found.",
-      });
+      assert.equal(response.statusCode, 403);
+      assert.equal(response.json().message, "Forbidden. Admin role required for this operation.");
     });
   });
 });

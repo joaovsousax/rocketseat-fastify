@@ -1,5 +1,7 @@
 import { nanoid } from "nanoid";
 
+export type UserRole = "user" | "admin";
+
 export class User {
   private constructor(
     public readonly id: string,
@@ -7,6 +9,7 @@ export class User {
     public readonly lastName: string,
     public readonly email: string,
     public readonly password: string,
+    public readonly role: UserRole,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
     public readonly active: boolean,
@@ -18,6 +21,7 @@ export class User {
     lastName: string;
     email: string;
     password: string;
+    role?: UserRole;
   }): User {
     const now = new Date();
     return new User(
@@ -26,6 +30,7 @@ export class User {
       params.lastName,
       params.email,
       params.password,
+      params.role ?? "user",
       now,
       now,
       true,
@@ -39,6 +44,7 @@ export class User {
     last_name: string;
     email: string;
     password: string;
+    role: UserRole;
     created_at: Date;
     updated_at: Date;
     active: boolean;
@@ -50,6 +56,7 @@ export class User {
       row.last_name,
       row.email,
       row.password,
+      row.role,
       row.created_at,
       row.updated_at,
       row.active,

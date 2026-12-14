@@ -22,6 +22,10 @@ export const signUpBodySchema = z
       description: "Password confirmation.",
       examples: ["securePassword123"],
     }),
+    role: z.enum(["user", "admin"]).optional().meta({
+      description: "User role (default: user).",
+      examples: ["user"],
+    }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match.",
@@ -42,6 +46,9 @@ export const signUpResponseSchema = z.object({
   }),
   email: z.email().meta({
     description: "Email address of the user.",
+  }),
+  role: z.enum(["user", "admin"]).meta({
+    description: "User role.",
   }),
   createdAt: z.date().meta({
     description: "Creation date and time (ISO 8601).",

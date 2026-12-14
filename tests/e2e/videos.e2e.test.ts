@@ -6,12 +6,13 @@ import {
   closeTestDatabase,
   prepareTestDatabase,
   resetTestDatabase,
+  createAdminUser,
 } from "../helpers/database";
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 const VIDEO_ID = "dQw4w9WgXcQ";
 
-async function createTestUserAndToken(app: FastifyInstance) {
+async function createTestUserAndToken(app: FastifyInstance, email: string, password: string) {
   // Sign up the user
   await app.inject({
     method: "POST",
@@ -19,9 +20,9 @@ async function createTestUserAndToken(app: FastifyInstance) {
     payload: {
       firstName: "John",
       lastName: "Doe",
-      email: "john.doe@example.com",
-      password: "securePassword123",
-      confirmPassword: "securePassword123",
+      email,
+      password,
+      confirmPassword: password,
     },
   });
 
@@ -30,8 +31,8 @@ async function createTestUserAndToken(app: FastifyInstance) {
     method: "POST",
     url: "/api/v2/auth/sign-in",
     payload: {
-      email: "john.doe@example.com",
-      password: "securePassword123",
+      email,
+      password,
     },
   });
 
@@ -52,6 +53,7 @@ function authHeaders(token: string) {
 describe("Videos API (E2E)", () => {
   let app: FastifyInstance;
   let auth: Awaited<ReturnType<typeof createTestUserAndToken>>;
+  let adminAuth: Awaited<ReturnType<typeof createTestUserAndToken>>;
 
   before(async () => {
     await prepareTestDatabase();
@@ -62,7 +64,11 @@ describe("Videos API (E2E)", () => {
 
   beforeEach(async () => {
     await resetTestDatabase();
-    auth = await createTestUserAndToken(app);
+    // Create admin user directly in database
+    const adminUser = await createAdminUser({ email: "admin@example.com" });
+    adminAuth = await createTestUserAndToken(app, adminUser.email, "securePassword123");
+    // Create regular user
+    auth = await createTestUserAndToken(app, "user@example.com", "securePassword123");
   });
 
   after(async () => {
@@ -75,7 +81,7 @@ describe("Videos API (E2E)", () => {
       method: "POST",
       url: "/api/v2/video",
       payload: { url: VIDEO_URL },
-      headers: authHeaders(auth.token),
+      headers: authHeaders(adminAuth.token),
     });
 
     assert.equal(createResponse.statusCode, 201);
@@ -85,12 +91,12 @@ describe("Videos API (E2E)", () => {
 
     assert.equal(createdVideo.videoUrl, VIDEO_URL);
     assert.equal(createdVideo.videoId, VIDEO_ID);
-    assert.equal(createdVideo.createdBy, auth.user.id);
+    assert.equal(createdVideo.createdBy, adminAuth.user.id);
 
     const listResponse = await app.inject({
       method: "GET",
       url: "/api/v2/video",
-      headers: authHeaders(auth.token),
+      headers: authHeaders(auth.token), // regular user can list
     });
 
     assert.equal(listResponse.statusCode, 200);
@@ -100,7 +106,7 @@ describe("Videos API (E2E)", () => {
     const getResponse = await app.inject({
       method: "GET",
       url: `/api/v2/video/${createdVideo.id}`,
-      headers: authHeaders(auth.token),
+      headers: authHeaders(auth.token), // regular user can get
     });
 
     assert.equal(getResponse.statusCode, 200);
@@ -123,7 +129,7 @@ describe("Videos API (E2E)", () => {
       method: "POST",
       url: "/api/v2/video",
       payload: { url: "not-a-url" },
-      headers: authHeaders(auth.token),
+      headers: authHeaders(adminAuth.token),
     });
 
     assert.equal(response.statusCode, 400);
@@ -136,5 +142,17 @@ describe("Videos API (E2E)", () => {
         (error: { field: string }) => error.field === "url",
       ),
     );
+  });
+
+  it("returns 403 when non-admin user tries to create a video", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v2/video",
+      payload: { url: VIDEO_URL },
+      headers: authHeaders(auth.token),
+    });
+
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.json().message, "Forbidden. Admin role required for this operation.");
   });
 });

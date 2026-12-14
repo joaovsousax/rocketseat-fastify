@@ -57,13 +57,14 @@ export class SignInUseCase {
     // Revoke any existing session for this user (single session policy)
     await this.sessionsRepository.revokeAllUserSessions(user.id);
 
-    // Generate access token (short-lived)
+    // Generate access token (short-lived) - include role
     const accessToken = jwt.sign(
       {
         sub: user.id,
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        role: user.role,
         type: "access",
       },
       jwtSecret,

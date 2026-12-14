@@ -30,10 +30,12 @@ function makeChapter(videoId: string, content = "00:00 Introdução") {
 describe("Video chapters API (integration)", () => {
   let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
   let auth: Awaited<ReturnType<typeof createTestUserAndToken>>;
+  let adminAuth: Awaited<ReturnType<typeof createTestUserAndToken>>;
 
   beforeEach(async () => {
     context = await buildInMemoryApp();
     auth = await createTestUserAndToken(context.repositories);
+    adminAuth = await createTestUserAndToken(context.repositories, { role: "admin", email: "admin@example.com" });
   });
 
   afterEach(async () => {
@@ -42,13 +44,13 @@ describe("Video chapters API (integration)", () => {
 
   describe("POST /api/v1/videos/:id/chapters", () => {
     it("generates and stores chapters for the video URL", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       context.repositories.videosRepository.seed(video);
 
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 201);
@@ -77,7 +79,7 @@ describe("Video chapters API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: "/api/v1/videos/missing-video/chapters",
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -86,14 +88,14 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 409 when the video already has active chapters", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.chaptersRepository.seed(makeChapter(video.id));
 
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 409);
@@ -104,7 +106,7 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("allows new chapters after the previous ones were deleted", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.chaptersRepository.seed(makeChapter(video.id), {
         deletedAt: new Date(),
@@ -113,11 +115,25 @@ describe("Video chapters API (integration)", () => {
       const response = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 201);
       assert.equal(context.chapterGenerator.calls.length, 1);
+    });
+
+    it("returns 403 when user is not admin", async () => {
+      const video = makeVideo("video-id", adminAuth.user.id);
+      context.repositories.videosRepository.seed(video);
+
+      const response = await context.app.inject({
+        method: "POST",
+        url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(auth.token),
+      });
+
+      assert.equal(response.statusCode, 403);
+      assert.equal(response.json().message, "Forbidden. Admin role required for this operation.");
     });
   });
 
@@ -168,7 +184,7 @@ describe("Video chapters API (integration)", () => {
 
   describe("DELETE /api/v1/videos/:id/chapters", () => {
     it("soft deletes the chapters and allows generating new ones", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       const chapters = makeChapter(video.id);
       context.repositories.videosRepository.seed(video);
       context.repositories.chaptersRepository.seed(chapters);
@@ -176,7 +192,7 @@ describe("Video chapters API (integration)", () => {
       const deleteResponse = await context.app.inject({
         method: "DELETE",
         url: `/api/v1/videos/${video.id}/chapters`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(deleteResponse.statusCode, 204);
@@ -193,7 +209,7 @@ describe("Video chapters API (integration)", () => {
       const recreatedResponse = await context.app.inject({
         method: "POST",
         url: `/api/v1/videos/${video.id}/chapters`,
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(recreatedResponse.statusCode, 201);
@@ -204,7 +220,7 @@ describe("Video chapters API (integration)", () => {
       const response = await context.app.inject({
         method: "DELETE",
         url: "/api/v1/videos/missing-video/chapters",
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 404);
@@ -212,8 +228,24 @@ describe("Video chapters API (integration)", () => {
     });
 
     it("returns 404 when there are no active chapters", async () => {
-      const video = makeVideo("video-id", auth.user.id);
+      const video = makeVideo("video-id", adminAuth.user.id);
       context.repositories.videosRepository.seed(video);
+
+      const response = await context.app.inject({
+        method: "DELETE",
+        url: `/api/v1/videos/${video.id}/chapters`,
+        headers: authHeaders(adminAuth.token),
+      });
+
+      assert.equal(response.statusCode, 404);
+      assert.deepEqual(response.json(), { message: "Chapters not found." });
+    });
+
+    it("returns 403 when user is not admin", async () => {
+      const video = makeVideo("video-id", adminAuth.user.id);
+      const chapters = makeChapter(video.id);
+      context.repositories.videosRepository.seed(video);
+      context.repositories.chaptersRepository.seed(chapters);
 
       const response = await context.app.inject({
         method: "DELETE",
@@ -221,8 +253,8 @@ describe("Video chapters API (integration)", () => {
         headers: authHeaders(auth.token),
       });
 
-      assert.equal(response.statusCode, 404);
-      assert.deepEqual(response.json(), { message: "Chapters not found." });
+      assert.equal(response.statusCode, 403);
+      assert.equal(response.json().message, "Forbidden. Admin role required for this operation.");
     });
   });
 });

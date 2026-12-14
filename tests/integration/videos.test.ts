@@ -23,10 +23,12 @@ function makeVideo(id: string, createdAt: Date, createdBy: string) {
 describe("Videos API (integration)", () => {
   let context: Awaited<ReturnType<typeof buildInMemoryApp>>;
   let auth: Awaited<ReturnType<typeof createTestUserAndToken>>;
+  let adminAuth: Awaited<ReturnType<typeof createTestUserAndToken>>;
 
   beforeEach(async () => {
     context = await buildInMemoryApp();
     auth = await createTestUserAndToken(context.repositories);
+    adminAuth = await createTestUserAndToken(context.repositories, { role: "admin", email: "admin@example.com" });
   });
 
   afterEach(async () => {
@@ -39,14 +41,14 @@ describe("Videos API (integration)", () => {
         method: "POST",
         url: "/api/v2/video",
         payload: { url: VIDEO_URL },
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 201);
 
       const body = response.json();
 
-      assert.equal(body.createdBy, auth.user.id);
+      assert.equal(body.createdBy, adminAuth.user.id);
       assert.equal(body.videoUrl, VIDEO_URL);
       assert.equal(body.videoId, VIDEO_ID);
       assert.ok(!Number.isNaN(Date.parse(body.createdAt)));
@@ -58,12 +60,24 @@ describe("Videos API (integration)", () => {
         method: "POST",
         url: "/api/v2/video",
         payload: { url: "not-a-url" },
-        headers: authHeaders(auth.token),
+        headers: authHeaders(adminAuth.token),
       });
 
       assert.equal(response.statusCode, 400);
       assert.equal(response.json().message, "Validation error.");
       assert.equal(context.repositories.videosRepository.size, 0);
+    });
+
+    it("returns 403 when user is not admin", async () => {
+      const response = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/video",
+        payload: { url: VIDEO_URL },
+        headers: authHeaders(auth.token),
+      });
+
+      assert.equal(response.statusCode, 403);
+      assert.equal(response.json().message, "Forbidden. Admin role required for this operation.");
     });
   });
 

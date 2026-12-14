@@ -17,6 +17,7 @@ export interface UserPayload {
   id: string;
   name: string;
   email: string;
+  role: "user" | "admin";
 }
 
 declare module "fastify" {

@@ -42,9 +42,9 @@ export async function authMiddleware(
     return reply.status(500).send({ message: "Internal server error." });
   }
 
-  let decoded: UserPayload & { sub: string };
+  let decoded: UserPayload & { sub: string; role: string };
   try {
-    decoded = jwt.verify(token, jwtSecret) as UserPayload & { sub: string };
+    decoded = jwt.verify(token, jwtSecret) as UserPayload & { sub: string; role: string };
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       return reply.status(401).send({ message: "Token expired." });
@@ -76,5 +76,6 @@ export async function authMiddleware(
     id: decoded.sub,
     name: `${decoded.firstName} ${decoded.lastName}`,
     email: decoded.email,
+    role: decoded.role as "user" | "admin",
   };
 }

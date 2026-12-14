@@ -22,6 +22,7 @@ export interface TestAuth {
     firstName: string;
     lastName: string;
     email: string;
+    role: "user" | "admin";
   };
 }
 
@@ -32,6 +33,7 @@ export async function createTestUserAndToken(
     lastName: string;
     email: string;
     password: string;
+    role: "user" | "admin";
   }> = {},
 ): Promise<TestAuth> {
   const user = User.create({
@@ -39,19 +41,21 @@ export async function createTestUserAndToken(
     lastName: overrides.lastName ?? "Doe",
     email: overrides.email ?? "john.doe@example.com",
     password: await hashPassword(overrides.password ?? "securePassword123"),
+    role: overrides.role ?? "user",
   });
 
   repositories.usersRepository.seed(user);
 
   const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
 
-  // Generate access token (short-lived, 15 minutes)
+  // Generate access token (short-lived, 15 minutes) - include role
   const accessToken = jwt.sign(
     {
       sub: user.id,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
+      role: user.role,
       type: "access",
     },
     jwtSecret,
@@ -78,6 +82,7 @@ export async function createTestUserAndToken(
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
+      role: user.role,
     },
   };
 }

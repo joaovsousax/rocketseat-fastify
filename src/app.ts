@@ -47,6 +47,7 @@ import { authRoutes } from "@features/auth/interface/http/routes";
 import { db } from "@shared/db/index";
 import { UserPayload } from "@shared/types/fastify";
 import { authMiddleware, setSessionsRepository } from "@features/auth/interface/http/middleware/auth-middleware";
+import { rbacMiddleware } from "@features/auth/interface/http/middleware/rbac-middleware";
 
 type DatabaseErrorCause = Error & {
   code?: string;
@@ -245,6 +246,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   app.decorateRequest("user", null as unknown as UserPayload);
 
   app.addHook("onRequest", authMiddleware);
+  app.addHook("onRequest", rbacMiddleware);
 
   if (registerDocs) {
     await app.register(swagger, {

@@ -1,5 +1,5 @@
 import type { UsersRepository } from "@features/users/domain/repository";
-import { User } from "@features/users/domain/user";
+import { User, type UserRole } from "@features/users/domain/user";
 import { hashPassword } from "@shared/utils/password";
 import { EntityAlreadyExistsError } from "@shared/exceptions";
 
@@ -12,6 +12,7 @@ type SignUpInput = {
   lastName: string;
   email: string;
   password: string;
+  role?: UserRole;
 };
 
 type SignUpOutput = {
@@ -19,6 +20,7 @@ type SignUpOutput = {
   firstName: string;
   lastName: string;
   email: string;
+  role: UserRole;
   createdAt: Date;
   updatedAt: Date;
   active: boolean;
@@ -45,6 +47,7 @@ export class SignUpUseCase {
       lastName: input.lastName,
       email: input.email,
       password: passwordHash,
+      role: input.role,
     });
 
     await this.usersRepository.createUser(user);
@@ -54,6 +57,7 @@ export class SignUpUseCase {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
+      role: user.role,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       active: user.active,

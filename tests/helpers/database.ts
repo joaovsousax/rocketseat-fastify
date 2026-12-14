@@ -15,6 +15,7 @@ import {
   type VideoChapterRow,
   type VideoTranscriptionRow,
 } from "@shared/db/schema";
+import { hashPassword } from "@shared/utils/password";
 
 let prepared = false;
 
@@ -78,6 +79,39 @@ export async function resetTestDatabase() {
   await db.execute(
     sql`TRUNCATE TABLE video_chapters, video_transcriptions, videos, users, sessions, refresh_tokens RESTART IDENTITY CASCADE`,
   );
+}
+
+/**
+ * Creates an admin user directly in the database for testing.
+ */
+export async function createAdminUser(overrides: {
+  email?: string;
+  password?: string;
+  firstName?: string;
+  lastName?: string;
+} = {}): Promise<{ id: string; email: string }> {
+  const id = `test-${randomUUID()}`;
+  const email = overrides.email ?? "admin@example.com";
+  const password = overrides.password ?? "securePassword123";
+  const firstName = overrides.firstName ?? "Admin";
+  const lastName = overrides.lastName ?? "User";
+  const passwordHash = await hashPassword(password);
+  const now = new Date();
+
+  await db.insert(users).values({
+    id,
+    firstName,
+    lastName,
+    email,
+    password: passwordHash,
+    role: "admin",
+    createdAt: now,
+    updatedAt: now,
+    active: true,
+    deletedAt: null,
+  });
+
+  return { id, email };
 }
 
 export async function insertVideo(

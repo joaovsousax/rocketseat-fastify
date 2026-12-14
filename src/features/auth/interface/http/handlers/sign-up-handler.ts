@@ -16,13 +16,14 @@ export class SignUpHandler {
   }
 
   async handle(request: SignUpRequest, reply: FastifyReply) {
-    const { firstName, lastName, email, password } = request.body;
+    const { firstName, lastName, email, password, role } = request.body;
 
     const user = await this.signUpUseCase.execute({
       firstName,
       lastName,
       email,
       password,
+      role,
     });
 
     return reply.status(201).send(user);
