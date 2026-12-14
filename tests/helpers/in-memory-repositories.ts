@@ -6,7 +6,8 @@ import type { TranscriptionsRepository } from "@features/transcriptions/domain/r
 import type { Video } from "@features/videos/domain/video";
 import type { VideosRepository } from "@features/videos/domain/repository";
 import type { User } from "@features/users/domain/user";
-import type { UsersRepository } from "@features/users/domain/repository";
+import type { UsersRepository, RefreshTokensRepository } from "@features/users/domain/repository";
+import type { RefreshToken } from "@features/users/domain/refresh-token";
 
 type StoredChapter = {
   chapter: Chapter;
@@ -211,6 +212,10 @@ export class InMemoryUsersRepository implements UsersRepository {
     return undefined;
   }
 
+  async findById(id: string): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
   seed(...users: User[]): void {
     for (const user of users) {
       this.users.set(user.id, user);
@@ -226,11 +231,62 @@ export class InMemoryUsersRepository implements UsersRepository {
   }
 }
 
+type StoredRefreshToken = {
+  refreshToken: RefreshToken;
+};
+
+export class InMemoryRefreshTokensRepository implements RefreshTokensRepository {
+  private readonly refreshTokens = new Map<string, StoredRefreshToken>();
+
+  async createRefreshToken(refreshToken: RefreshToken): Promise<RefreshToken> {
+    this.refreshTokens.set(refreshToken.token, { refreshToken });
+    return refreshToken;
+  }
+
+  async findByToken(token: string): Promise<RefreshToken | undefined> {
+    const stored = this.refreshTokens.get(token);
+    return stored?.refreshToken;
+  }
+
+  async revokeRefreshToken(token: string): Promise<RefreshToken | undefined> {
+    const stored = this.refreshTokens.get(token);
+    if (!stored) {
+      return undefined;
+    }
+    const revoked = stored.refreshToken.revoke();
+    this.refreshTokens.set(token, { refreshToken: revoked });
+    return revoked;
+  }
+
+  async revokeAllUserRefreshTokens(userId: string): Promise<void> {
+    for (const [token, stored] of this.refreshTokens.entries()) {
+      if (stored.refreshToken.userId === userId && stored.refreshToken.revokedAt === null) {
+        this.refreshTokens.set(token, { refreshToken: stored.refreshToken.revoke() });
+      }
+    }
+  }
+
+  seed(...refreshTokens: RefreshToken[]): void {
+    for (const rt of refreshTokens) {
+      this.refreshTokens.set(rt.token, { refreshToken: rt });
+    }
+  }
+
+  clear(): void {
+    this.refreshTokens.clear();
+  }
+
+  get size(): number {
+    return this.refreshTokens.size;
+  }
+}
+
 export function createInMemoryRepositories() {
   return {
     videosRepository: new InMemoryVideosRepository(),
     chaptersRepository: new InMemoryChaptersRepository(),
     transcriptionsRepository: new InMemoryTranscriptionsRepository(),
     usersRepository: new InMemoryUsersRepository(),
+    refreshTokensRepository: new InMemoryRefreshTokensRepository(),
   };
 }

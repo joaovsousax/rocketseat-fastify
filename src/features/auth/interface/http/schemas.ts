@@ -68,8 +68,40 @@ export const signInBodySchema = z.object({
 export type SignInBody = z.infer<typeof signInBodySchema>;
 
 export const signInResponseSchema = z.object({
-  token: z.string().meta({
-    description: "JWT access token.",
+  accessToken: z.string().meta({
+    description: "JWT access token (short-lived).",
     examples: ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
   }),
-}).meta({ description: "Authentication response with JWT token." });
+  refreshToken: z.string().meta({
+    description: "JWT refresh token (long-lived).",
+    examples: ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
+  }),
+  accessTokenExpiresIn: z.number().meta({
+    description: "Access token expiration time in seconds.",
+    examples: [900],
+  }),
+}).meta({ description: "Authentication response with access and refresh tokens." });
+
+export const refreshTokenBodySchema = z.object({
+  refreshToken: z.string().meta({
+    description: "Refresh token to obtain a new access token.",
+    examples: ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
+  }),
+});
+
+export type RefreshTokenBody = z.infer<typeof refreshTokenBodySchema>;
+
+export const refreshTokenResponseSchema = z.object({
+  accessToken: z.string().meta({
+    description: "New JWT access token (short-lived).",
+    examples: ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
+  }),
+  refreshToken: z.string().meta({
+    description: "New JWT refresh token (long-lived).",
+    examples: ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
+  }),
+  accessTokenExpiresIn: z.number().meta({
+    description: "Access token expiration time in seconds.",
+    examples: [900],
+  }),
+}).meta({ description: "Token refresh response with new access and refresh tokens." });

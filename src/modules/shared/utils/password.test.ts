@@ -6,7 +6,10 @@ test("hashPassword creates a valid Argon2id hash", async () => {
   const password = "my-secret-password";
   const hash = await hashPassword(password);
 
-  assert.match(hash, /^\$argon2id\$v=\d+\$m=\d+,t=\d+,p=\d+\$[^/]+\$[^/]+$/);
+  assert.match(
+    hash,
+    /^\$argon2id\$v=\d+\$m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$/,
+  );
 });
 
 test("verifyPassword returns true for correct password", async () => {

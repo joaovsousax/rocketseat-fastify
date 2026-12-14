@@ -10,6 +10,7 @@ import type { GetVideoByIdUseCase } from "@features/videos/application/get-video
 import type { ListVideosUseCase } from "@features/videos/application/list-videos-use-case";
 import type { SignInUseCase } from "@features/auth/application/sign-in-use-case";
 import type { SignUpUseCase } from "@features/auth/application/sign-up-use-case";
+import type { RefreshTokenUseCase } from "@features/auth/application/refresh-token-use-case";
 
 export interface UserPayload {
   id: string;
@@ -30,6 +31,7 @@ declare module "fastify" {
     deleteVideoChaptersUseCase: DeleteVideoChaptersUseCase;
     signInUseCase: SignInUseCase;
     signUpUseCase: SignUpUseCase;
+    refreshTokenUseCase: RefreshTokenUseCase;
   }
 
   interface FastifyRequest {

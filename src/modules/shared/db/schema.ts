@@ -2,6 +2,16 @@
  * Schema barrel for Drizzle CLI/migrations and shared DB access.
  * The source of truth for each table lives in its domain slice.
  */
+
+export {
+  users,
+  refreshTokens,
+} from "../../../features/users/infra/storage/tables";
+export type {
+  UserRow,
+  RefreshTokenRow,
+} from "../../../features/users/infra/storage/tables";
+
 export { videos } from "../../../features/videos/infra/storage/tables";
 export type { VideoRow } from "../../../features/videos/infra/storage/tables";
 
@@ -10,6 +20,3 @@ export type { VideoTranscriptionRow } from "../../../features/transcriptions/inf
 
 export { videoChapters } from "../../../features/chapters/infra/storage/tables";
 export type { VideoChapterRow } from "../../../features/chapters/infra/storage/tables";
-
-export { users } from "../../../features/users/infra/storage/tables";
-export type { UserRow } from "../../../features/users/infra/storage/tables";

@@ -37,8 +37,10 @@ import { DrizzleVideosRepository } from "@features/videos/infra/storage/drizzle-
 import { videoRoutes } from "@features/videos/interface/http/routes";
 import { SignInUseCase } from "@features/auth/application/sign-in-use-case";
 import { SignUpUseCase } from "@features/auth/application/sign-up-use-case";
-import type { UsersRepository } from "@features/users/domain/repository";
+import { RefreshTokenUseCase } from "@features/auth/application/refresh-token-use-case";
+import type { UsersRepository, RefreshTokensRepository } from "@features/users/domain/repository";
 import { DrizzleUsersRepository } from "@features/users/infra/storage/drizzle-repository";
+import { DrizzleRefreshTokensRepository } from "@features/users/infra/storage/drizzle-repository";
 import { authRoutes } from "@features/auth/interface/http/routes";
 import { db } from "@shared/db/index";
 import { UserPayload } from "@shared/types/fastify";
@@ -61,6 +63,7 @@ type BuildAppOptions = {
   transcriptionsRepository?: TranscriptionsRepository;
   chaptersRepository?: ChaptersRepository;
   usersRepository?: UsersRepository;
+  refreshTokensRepository?: RefreshTokensRepository;
 };
 
 function mapDatabaseErrorCause(error: Error) {
@@ -90,6 +93,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
     transcriptionsRepository = new DrizzleTranscriptionsRepository(db),
     chaptersRepository = new DrizzleChaptersRepository(db),
     usersRepository = new DrizzleUsersRepository(db),
+    refreshTokensRepository = new DrizzleRefreshTokensRepository(db),
   } = options;
 
   const createVideoUseCase = new CreateVideoUseCase({ videosRepository });
@@ -97,7 +101,14 @@ export async function buildApp(options: BuildAppOptions = {}) {
   const listVideosUseCase = new ListVideosUseCase({ videosRepository });
 
   const signUpUseCase = new SignUpUseCase({ usersRepository });
-  const signInUseCase = new SignInUseCase({ usersRepository });
+  const signInUseCase = new SignInUseCase({
+    usersRepository,
+    refreshTokensRepository,
+  });
+  const refreshTokenUseCase = new RefreshTokenUseCase({
+    refreshTokensRepository,
+    usersRepository,
+  });
 
   const createVideoTranscriptionUseCase = new CreateVideoTranscriptionUseCase({
     videosRepository,
@@ -181,6 +192,19 @@ export async function buildApp(options: BuildAppOptions = {}) {
         return reply.status(409).send({ message: error.message });
       }
 
+      // Handle refresh token errors
+      if (
+        error.message === "Refresh token expired. Please sign in again." ||
+        error.message === "Invalid refresh token." ||
+        error.message === "Invalid token type." ||
+        error.message === "Refresh token not found or revoked." ||
+        error.message === "Refresh token expired or revoked. Please sign in again." ||
+        error.message === "User not found." ||
+        error.message === "User account is deactivated."
+      ) {
+        return reply.status(401).send({ message: error.message });
+      }
+
       app.log.error(error);
 
       return reply.status(500).send({ message: error.message });
@@ -204,6 +228,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   app.decorate("deleteVideoChaptersUseCase", deleteVideoChaptersUseCase);
   app.decorate("signUpUseCase", signUpUseCase);
   app.decorate("signInUseCase", signInUseCase);
+  app.decorate("refreshTokenUseCase", refreshTokenUseCase);
   app.decorateRequest("user", null as unknown as UserPayload);
 
   app.addHook("onRequest", authMiddleware);

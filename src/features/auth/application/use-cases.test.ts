@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it, before } from "node:test";
 import { EntityAlreadyExistsError } from "@shared/exceptions";
-import { InMemoryUsersRepository } from "../../../../tests/helpers/in-memory-repositories";
+import { InMemoryUsersRepository, InMemoryRefreshTokensRepository } from "../../../../tests/helpers/in-memory-repositories";
 import { User } from "../../users/domain/user";
 import { hashPassword } from "@shared/utils/password";
 import { SignUpUseCase } from "./sign-up-use-case";
@@ -99,25 +99,31 @@ describe("SignUpUseCase", () => {
 });
 
 describe("SignInUseCase", () => {
-  it("returns a JWT token when credentials are valid", async () => {
+  it("returns access and refresh tokens when credentials are valid", async () => {
     const usersRepository = new InMemoryUsersRepository();
+    const refreshTokensRepository = new InMemoryRefreshTokensRepository();
     await createTestUser(usersRepository);
-    const useCase = new SignInUseCase({ usersRepository });
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
 
     const output = await useCase.execute({
       email: TEST_USER.email,
       password: TEST_USER.password,
     });
 
-    assert.ok(typeof output.token === "string");
-    assert.ok(output.token.length > 0);
+    assert.ok(typeof output.accessToken === "string");
+    assert.ok(output.accessToken.length > 0);
+    assert.ok(typeof output.refreshToken === "string");
+    assert.ok(output.refreshToken.length > 0);
+    assert.equal(output.accessTokenExpiresIn, 900); // 15 minutes in seconds
     // JWT has 3 parts separated by dots
-    assert.equal(output.token.split(".").length, 3);
+    assert.equal(output.accessToken.split(".").length, 3);
+    assert.equal(output.refreshToken.split(".").length, 3);
   });
 
   it("throws error when email does not exist", async () => {
     const usersRepository = new InMemoryUsersRepository();
-    const useCase = new SignInUseCase({ usersRepository });
+    const refreshTokensRepository = new InMemoryRefreshTokensRepository();
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
 
     await assert.rejects(
       () =>
@@ -135,8 +141,9 @@ describe("SignInUseCase", () => {
 
   it("throws error when password is incorrect", async () => {
     const usersRepository = new InMemoryUsersRepository();
+    const refreshTokensRepository = new InMemoryRefreshTokensRepository();
     await createTestUser(usersRepository);
-    const useCase = new SignInUseCase({ usersRepository });
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
 
     await assert.rejects(
       () =>
@@ -152,18 +159,19 @@ describe("SignInUseCase", () => {
     );
   });
 
-  it("includes user data in the JWT payload", async () => {
+  it("includes user data in the access token JWT payload", async () => {
     const usersRepository = new InMemoryUsersRepository();
+    const refreshTokensRepository = new InMemoryRefreshTokensRepository();
     const createdUser = await createTestUser(usersRepository);
-    const useCase = new SignInUseCase({ usersRepository });
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
 
     const output = await useCase.execute({
       email: TEST_USER.email,
       password: TEST_USER.password,
     });
 
-    // Decode the JWT payload (second part, base64url encoded)
-    const tokenParts = output.token.split(".");
+    // Decode the access token JWT payload (second part, base64url encoded)
+    const tokenParts = output.accessToken.split(".");
     assert.equal(tokenParts.length, 3);
     const payload = JSON.parse(Buffer.from(tokenParts[1]!, "base64url").toString());
 
@@ -171,7 +179,47 @@ describe("SignInUseCase", () => {
     assert.equal(payload.email, TEST_USER.email);
     assert.equal(payload.firstName, TEST_USER.firstName);
     assert.equal(payload.lastName, TEST_USER.lastName);
+    assert.equal(payload.type, "access");
     assert.ok(payload.iat); // Issued at
     assert.ok(payload.exp); // Expiration
+  });
+
+  it("includes user id in the refresh token JWT payload", async () => {
+    const usersRepository = new InMemoryUsersRepository();
+    const refreshTokensRepository = new InMemoryRefreshTokensRepository();
+    const createdUser = await createTestUser(usersRepository);
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
+
+    const output = await useCase.execute({
+      email: TEST_USER.email,
+      password: TEST_USER.password,
+    });
+
+    // Decode the refresh token JWT payload (second part, base64url encoded)
+    const tokenParts = output.refreshToken.split(".");
+    assert.equal(tokenParts.length, 3);
+    const payload = JSON.parse(Buffer.from(tokenParts[1]!, "base64url").toString());
+
+    assert.equal(payload.sub, createdUser.id);
+    assert.equal(payload.type, "refresh");
+    assert.ok(payload.iat); // Issued at
+    assert.ok(payload.exp); // Expiration
+  });
+
+  it("stores the refresh token in the repository", async () => {
+    const usersRepository = new InMemoryUsersRepository();
+    const refreshTokensRepository = new InMemoryRefreshTokensRepository();
+    await createTestUser(usersRepository);
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
+
+    const output = await useCase.execute({
+      email: TEST_USER.email,
+      password: TEST_USER.password,
+    });
+
+    const storedToken = await refreshTokensRepository.findByToken(output.refreshToken);
+    assert.ok(storedToken);
+    assert.equal(storedToken.userId, (await usersRepository.findByEmail(TEST_USER.email))!.id);
+    assert.ok(storedToken.isValid());
   });
 });

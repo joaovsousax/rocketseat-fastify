@@ -5,6 +5,7 @@ import { UserPayload } from "@shared/types/fastify";
 const PUBLIC_ROUTES = [
   "/api/v2/auth/sign-up",
   "/api/v2/auth/sign-in",
+  "/api/v2/auth/refresh",
   "/api/docs",
   "/__test__",
 ];

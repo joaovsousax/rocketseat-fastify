@@ -122,7 +122,7 @@ describe("Auth API (integration)", () => {
   });
 
   describe("POST /api/v2/auth/sign-in", () => {
-    it("authenticates a user with valid credentials and returns a JWT", async () => {
+    it("authenticates a user with valid credentials and returns access and refresh tokens", async () => {
       await createTestUser(context.repositories);
 
       const response = await context.app.inject({
@@ -138,9 +138,12 @@ describe("Auth API (integration)", () => {
 
       const body = response.json();
 
-      assert.ok(typeof body.token === "string" && body.token.length > 0);
-      // Verify the token has 3 parts (header.payload.signature)
-      assert.equal(body.token.split(".").length, 3);
+      assert.ok(typeof body.accessToken === "string" && body.accessToken.length > 0);
+      assert.ok(typeof body.refreshToken === "string" && body.refreshToken.length > 0);
+      assert.equal(body.accessTokenExpiresIn, 900);
+      // Verify the tokens have 3 parts (header.payload.signature)
+      assert.equal(body.accessToken.split(".").length, 3);
+      assert.equal(body.refreshToken.split(".").length, 3);
     });
 
     it("returns 401 when email does not exist", async () => {
@@ -200,6 +203,137 @@ describe("Auth API (integration)", () => {
       assert.equal(response.statusCode, 400);
       assert.equal(response.json().message, "Validation error.");
       assert.ok(response.json().errors.some((e: { field: string }) => e.field === "email"));
+    });
+  });
+
+  describe("POST /api/v2/auth/refresh", () => {
+    it("returns new access and refresh tokens when refresh token is valid", async () => {
+      await createTestUser(context.repositories);
+
+      // First, sign in to get tokens
+      const signInResponse = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/auth/sign-in",
+        payload: {
+          email: TEST_USER.email,
+          password: TEST_USER.password,
+        },
+      });
+
+      const { refreshToken } = signInResponse.json();
+
+      // Use refresh token to get new tokens
+      const response = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/auth/refresh",
+        payload: { refreshToken },
+      });
+
+      assert.equal(response.statusCode, 200);
+
+      const body = response.json();
+
+      assert.ok(typeof body.accessToken === "string" && body.accessToken.length > 0);
+      assert.ok(typeof body.refreshToken === "string" && body.refreshToken.length > 0);
+      assert.equal(body.accessTokenExpiresIn, 900);
+      assert.equal(body.accessToken.split(".").length, 3);
+      assert.equal(body.refreshToken.split(".").length, 3);
+
+      // New access token should be valid and contain correct user info
+      const jwt = await import("jsonwebtoken");
+      const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
+      const decoded = jwt.default.verify(body.accessToken, jwtSecret) as { sub: string; email: string; type: string };
+      assert.equal(decoded.type, "access");
+      assert.equal(decoded.email, TEST_USER.email);
+    });
+
+    it("returns 401 when refresh token is invalid", async () => {
+      const response = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/auth/refresh",
+        payload: { refreshToken: "invalid-token" },
+      });
+
+      assert.equal(response.statusCode, 401);
+      assert.deepEqual(response.json(), { message: "Invalid refresh token." });
+    });
+
+    it("returns 401 when refresh token is expired", async () => {
+      const jwt = await import("jsonwebtoken");
+      const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
+
+      // Create an expired refresh token
+      const expiredRefreshToken = jwt.default.sign(
+        { sub: "user-id", type: "refresh" },
+        jwtSecret,
+        { expiresIn: "-1h" }, // Expired 1 hour ago
+      );
+
+      const response = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/auth/refresh",
+        payload: { refreshToken: expiredRefreshToken },
+      });
+
+      assert.equal(response.statusCode, 401);
+      assert.deepEqual(response.json(), { message: "Refresh token expired. Please sign in again." });
+    });
+
+    it("returns 401 when refresh token is for non-existent user (not in database)", async () => {
+      const jwt = await import("jsonwebtoken");
+      const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
+
+      // Create a refresh token for a non-existent user (not stored in DB)
+      const refreshToken = jwt.default.sign(
+        { sub: "non-existent-user-id", type: "refresh" },
+        jwtSecret,
+        { expiresIn: "7d" },
+      );
+
+      const response = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/auth/refresh",
+        payload: { refreshToken },
+      });
+
+      assert.equal(response.statusCode, 401);
+      // Token not found in database (checked before user lookup)
+      assert.deepEqual(response.json(), { message: "Refresh token not found or revoked." });
+    });
+
+    it("returns 401 when using an access token instead of refresh token", async () => {
+      await createTestUser(context.repositories);
+
+      const signInResponse = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/auth/sign-in",
+        payload: {
+          email: TEST_USER.email,
+          password: TEST_USER.password,
+        },
+      });
+
+      const { accessToken } = signInResponse.json();
+
+      const response = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/auth/refresh",
+        payload: { refreshToken: accessToken },
+      });
+
+      assert.equal(response.statusCode, 401);
+      assert.deepEqual(response.json(), { message: "Invalid token type." });
+    });
+
+    it("returns 400 when refresh token is missing", async () => {
+      const response = await context.app.inject({
+        method: "POST",
+        url: "/api/v2/auth/refresh",
+        payload: {},
+      });
+
+      assert.equal(response.statusCode, 400);
+      assert.equal(response.json().message, "Validation error.");
     });
   });
 });

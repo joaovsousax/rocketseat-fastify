@@ -10,6 +10,7 @@ import {
   type InMemoryTranscriptionsRepository,
   type InMemoryUsersRepository,
   type InMemoryVideosRepository,
+  type InMemoryRefreshTokensRepository,
 } from "./in-memory-repositories";
 import { createFakeTranscriber } from "./transcriber";
 
@@ -76,6 +77,7 @@ type InMemoryApp = {
     chaptersRepository: InMemoryChaptersRepository;
     transcriptionsRepository: InMemoryTranscriptionsRepository;
     usersRepository: InMemoryUsersRepository;
+    refreshTokensRepository: InMemoryRefreshTokensRepository;
   };
   transcriber: ReturnType<typeof createFakeTranscriber>;
   chapterGenerator: ReturnType<typeof createFakeChapterGenerator>;
