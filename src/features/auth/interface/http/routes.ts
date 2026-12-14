@@ -4,6 +4,8 @@ import {
   validationErrorResponseSchema,
 } from "@shared/utils/http-schema";
 import {
+  logoutBodySchema,
+  logoutResponseSchema,
   refreshTokenBodySchema,
   refreshTokenResponseSchema,
   signInBodySchema,
@@ -11,6 +13,7 @@ import {
   signUpBodySchema,
   signUpResponseSchema,
 } from "./schemas";
+import { LogoutHandler } from "./handlers/logout-handler";
 import { RefreshTokenHandler } from "./handlers/refresh-token-handler";
 import { SignInHandler } from "./handlers/sign-in-handler";
 import { SignUpHandler } from "./handlers/sign-up-handler";
@@ -26,6 +29,10 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
 
   const refreshTokenHandler = new RefreshTokenHandler({
     refreshTokenUseCase: app.refreshTokenUseCase,
+  });
+
+  const logoutHandler = new LogoutHandler({
+    logoutUseCase: app.logoutUseCase,
   });
 
   app.post(
@@ -86,5 +93,25 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     refreshTokenHandler.handle.bind(refreshTokenHandler),
+  );
+
+  app.post(
+    "/api/v2/auth/logout",
+    {
+      schema: {
+        tags: ["Auth"],
+        summary: "Logout",
+        description: "Invalidates the current session and optionally the refresh token.",
+        operationId: "logout",
+        body: logoutBodySchema,
+        response: {
+          200: logoutResponseSchema,
+          400: validationErrorResponseSchema,
+          401: errorResponseSchema,
+          500: errorResponseSchema,
+        },
+      },
+    },
+    logoutHandler.handle.bind(logoutHandler),
   );
 };

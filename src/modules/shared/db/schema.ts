@@ -6,10 +6,12 @@
 export {
   users,
   refreshTokens,
+  sessions,
 } from "../../../features/users/infra/storage/tables";
 export type {
   UserRow,
   RefreshTokenRow,
+  SessionRow,
 } from "../../../features/users/infra/storage/tables";
 
 export { videos } from "../../../features/videos/infra/storage/tables";

@@ -6,8 +6,9 @@ import type { TranscriptionsRepository } from "@features/transcriptions/domain/r
 import type { Video } from "@features/videos/domain/video";
 import type { VideosRepository } from "@features/videos/domain/repository";
 import type { User } from "@features/users/domain/user";
-import type { UsersRepository, RefreshTokensRepository } from "@features/users/domain/repository";
+import type { UsersRepository, RefreshTokensRepository, SessionsRepository } from "@features/users/domain/repository";
 import type { RefreshToken } from "@features/users/domain/refresh-token";
+import type { Session } from "@features/users/domain/session";
 
 type StoredChapter = {
   chapter: Chapter;
@@ -281,6 +282,65 @@ export class InMemoryRefreshTokensRepository implements RefreshTokensRepository 
   }
 }
 
+type StoredSession = {
+  session: Session;
+};
+
+export class InMemorySessionsRepository implements SessionsRepository {
+  private readonly sessions = new Map<string, StoredSession>();
+
+  async createSession(session: Session): Promise<Session> {
+    this.sessions.set(session.token, { session });
+    return session;
+  }
+
+  async findByToken(token: string): Promise<Session | undefined> {
+    const stored = this.sessions.get(token);
+    return stored?.session;
+  }
+
+  async revokeSession(token: string): Promise<Session | undefined> {
+    const stored = this.sessions.get(token);
+    if (!stored) {
+      return undefined;
+    }
+    const revoked = stored.session.revoke();
+    this.sessions.set(token, { session: revoked });
+    return revoked;
+  }
+
+  async revokeAllUserSessions(userId: string): Promise<void> {
+    for (const [token, stored] of this.sessions.entries()) {
+      if (stored.session.userId === userId && stored.session.revokedAt === null) {
+        this.sessions.set(token, { session: stored.session.revoke() });
+      }
+    }
+  }
+
+  async findActiveByUserId(userId: string): Promise<Session | undefined> {
+    for (const stored of this.sessions.values()) {
+      if (stored.session.userId === userId && stored.session.revokedAt === null) {
+        return stored.session;
+      }
+    }
+    return undefined;
+  }
+
+  seed(...sessions: Session[]): void {
+    for (const s of sessions) {
+      this.sessions.set(s.token, { session: s });
+    }
+  }
+
+  clear(): void {
+    this.sessions.clear();
+  }
+
+  get size(): number {
+    return this.sessions.size;
+  }
+}
+
 export function createInMemoryRepositories() {
   return {
     videosRepository: new InMemoryVideosRepository(),
@@ -288,5 +348,6 @@ export function createInMemoryRepositories() {
     transcriptionsRepository: new InMemoryTranscriptionsRepository(),
     usersRepository: new InMemoryUsersRepository(),
     refreshTokensRepository: new InMemoryRefreshTokensRepository(),
+    sessionsRepository: new InMemorySessionsRepository(),
   };
 }

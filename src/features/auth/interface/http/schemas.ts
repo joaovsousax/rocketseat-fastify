@@ -105,3 +105,19 @@ export const refreshTokenResponseSchema = z.object({
     examples: [900],
   }),
 }).meta({ description: "Token refresh response with new access and refresh tokens." });
+
+export const logoutBodySchema = z.object({
+  refreshToken: z.string().optional().meta({
+    description: "Optional refresh token to also revoke.",
+    examples: ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
+  }),
+});
+
+export type LogoutBody = z.infer<typeof logoutBodySchema>;
+
+export const logoutResponseSchema = z.object({
+  message: z.string().meta({
+    description: "Logout success message.",
+    examples: ["Successfully logged out."],
+  }),
+}).meta({ description: "Logout response." });

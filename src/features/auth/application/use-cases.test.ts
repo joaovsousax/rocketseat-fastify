@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it, before } from "node:test";
 import { EntityAlreadyExistsError } from "@shared/exceptions";
-import { InMemoryUsersRepository, InMemoryRefreshTokensRepository } from "../../../../tests/helpers/in-memory-repositories";
+import { InMemoryUsersRepository, InMemoryRefreshTokensRepository, InMemorySessionsRepository } from "../../../../tests/helpers/in-memory-repositories";
 import { User } from "../../users/domain/user";
 import { hashPassword } from "@shared/utils/password";
 import { SignUpUseCase } from "./sign-up-use-case";
@@ -102,8 +102,9 @@ describe("SignInUseCase", () => {
   it("returns access and refresh tokens when credentials are valid", async () => {
     const usersRepository = new InMemoryUsersRepository();
     const refreshTokensRepository = new InMemoryRefreshTokensRepository();
+    const sessionsRepository = new InMemorySessionsRepository();
     await createTestUser(usersRepository);
-    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository, sessionsRepository });
 
     const output = await useCase.execute({
       email: TEST_USER.email,
@@ -123,7 +124,8 @@ describe("SignInUseCase", () => {
   it("throws error when email does not exist", async () => {
     const usersRepository = new InMemoryUsersRepository();
     const refreshTokensRepository = new InMemoryRefreshTokensRepository();
-    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
+    const sessionsRepository = new InMemorySessionsRepository();
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository, sessionsRepository });
 
     await assert.rejects(
       () =>
@@ -142,8 +144,9 @@ describe("SignInUseCase", () => {
   it("throws error when password is incorrect", async () => {
     const usersRepository = new InMemoryUsersRepository();
     const refreshTokensRepository = new InMemoryRefreshTokensRepository();
+    const sessionsRepository = new InMemorySessionsRepository();
     await createTestUser(usersRepository);
-    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository, sessionsRepository });
 
     await assert.rejects(
       () =>
@@ -162,8 +165,9 @@ describe("SignInUseCase", () => {
   it("includes user data in the access token JWT payload", async () => {
     const usersRepository = new InMemoryUsersRepository();
     const refreshTokensRepository = new InMemoryRefreshTokensRepository();
+    const sessionsRepository = new InMemorySessionsRepository();
     const createdUser = await createTestUser(usersRepository);
-    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository, sessionsRepository });
 
     const output = await useCase.execute({
       email: TEST_USER.email,
@@ -187,8 +191,9 @@ describe("SignInUseCase", () => {
   it("includes user id in the refresh token JWT payload", async () => {
     const usersRepository = new InMemoryUsersRepository();
     const refreshTokensRepository = new InMemoryRefreshTokensRepository();
+    const sessionsRepository = new InMemorySessionsRepository();
     const createdUser = await createTestUser(usersRepository);
-    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository, sessionsRepository });
 
     const output = await useCase.execute({
       email: TEST_USER.email,
@@ -209,8 +214,9 @@ describe("SignInUseCase", () => {
   it("stores the refresh token in the repository", async () => {
     const usersRepository = new InMemoryUsersRepository();
     const refreshTokensRepository = new InMemoryRefreshTokensRepository();
+    const sessionsRepository = new InMemorySessionsRepository();
     await createTestUser(usersRepository);
-    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository });
+    const useCase = new SignInUseCase({ usersRepository, refreshTokensRepository, sessionsRepository });
 
     const output = await useCase.execute({
       email: TEST_USER.email,

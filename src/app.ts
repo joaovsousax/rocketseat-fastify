@@ -38,13 +38,15 @@ import { videoRoutes } from "@features/videos/interface/http/routes";
 import { SignInUseCase } from "@features/auth/application/sign-in-use-case";
 import { SignUpUseCase } from "@features/auth/application/sign-up-use-case";
 import { RefreshTokenUseCase } from "@features/auth/application/refresh-token-use-case";
-import type { UsersRepository, RefreshTokensRepository } from "@features/users/domain/repository";
+import { LogoutUseCase } from "@features/auth/application/logout-use-case";
+import type { UsersRepository, RefreshTokensRepository, SessionsRepository } from "@features/users/domain/repository";
 import { DrizzleUsersRepository } from "@features/users/infra/storage/drizzle-repository";
 import { DrizzleRefreshTokensRepository } from "@features/users/infra/storage/drizzle-repository";
+import { DrizzleSessionsRepository } from "@features/users/infra/storage/drizzle-repository";
 import { authRoutes } from "@features/auth/interface/http/routes";
 import { db } from "@shared/db/index";
 import { UserPayload } from "@shared/types/fastify";
-import { authMiddleware } from "@features/auth/interface/http/middleware/auth-middleware";
+import { authMiddleware, setSessionsRepository } from "@features/auth/interface/http/middleware/auth-middleware";
 
 type DatabaseErrorCause = Error & {
   code?: string;
@@ -64,6 +66,7 @@ type BuildAppOptions = {
   chaptersRepository?: ChaptersRepository;
   usersRepository?: UsersRepository;
   refreshTokensRepository?: RefreshTokensRepository;
+  sessionsRepository?: SessionsRepository;
 };
 
 function mapDatabaseErrorCause(error: Error) {
@@ -94,6 +97,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
     chaptersRepository = new DrizzleChaptersRepository(db),
     usersRepository = new DrizzleUsersRepository(db),
     refreshTokensRepository = new DrizzleRefreshTokensRepository(db),
+    sessionsRepository = new DrizzleSessionsRepository(db),
   } = options;
 
   const createVideoUseCase = new CreateVideoUseCase({ videosRepository });
@@ -104,11 +108,19 @@ export async function buildApp(options: BuildAppOptions = {}) {
   const signInUseCase = new SignInUseCase({
     usersRepository,
     refreshTokensRepository,
+    sessionsRepository,
   });
   const refreshTokenUseCase = new RefreshTokenUseCase({
     refreshTokensRepository,
     usersRepository,
   });
+  const logoutUseCase = new LogoutUseCase({
+    sessionsRepository,
+    refreshTokensRepository,
+  });
+
+  // Set sessions repository for middleware
+  setSessionsRepository(sessionsRepository);
 
   const createVideoTranscriptionUseCase = new CreateVideoTranscriptionUseCase({
     videosRepository,
@@ -229,6 +241,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   app.decorate("signUpUseCase", signUpUseCase);
   app.decorate("signInUseCase", signInUseCase);
   app.decorate("refreshTokenUseCase", refreshTokenUseCase);
+  app.decorate("logoutUseCase", logoutUseCase);
   app.decorateRequest("user", null as unknown as UserPayload);
 
   app.addHook("onRequest", authMiddleware);

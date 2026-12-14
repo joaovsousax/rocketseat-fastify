@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
-import jwt from "jsonwebtoken";
 import { buildApp } from "../../src/app";
-import { User } from "@features/users/domain/user";
-import { hashPassword } from "@shared/utils/password";
 import {
   closeTestDatabase,
   prepareTestDatabase,
@@ -15,39 +12,37 @@ const VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 const VIDEO_ID = "dQw4w9WgXcQ";
 
 async function createTestUserAndToken(app: FastifyInstance) {
-  const user = User.create({
-    firstName: "John",
-    lastName: "Doe",
-    email: "john.doe@example.com",
-    password: await hashPassword("securePassword123"),
-  });
-
+  // Sign up the user
   await app.inject({
     method: "POST",
     url: "/api/v2/auth/sign-up",
     payload: {
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
+      firstName: "John",
+      lastName: "Doe",
+      email: "john.doe@example.com",
       password: "securePassword123",
       confirmPassword: "securePassword123",
     },
   });
 
-  const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
-
-  const token = jwt.sign(
-    {
-      sub: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
+  // Sign in to get a proper access token with session
+  const signInResponse = await app.inject({
+    method: "POST",
+    url: "/api/v2/auth/sign-in",
+    payload: {
+      email: "john.doe@example.com",
+      password: "securePassword123",
     },
-    jwtSecret,
-    { expiresIn: "7d" },
-  );
+  });
 
-  return { token, user };
+  const { accessToken, refreshToken } = signInResponse.json();
+
+  // Get user ID from the access token
+  const jwt = await import("jsonwebtoken");
+  const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
+  const decoded = jwt.default.verify(accessToken, jwtSecret) as { sub: string };
+
+  return { token: accessToken, refreshToken, user: { id: decoded.sub } };
 }
 
 function authHeaders(token: string) {

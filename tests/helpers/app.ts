@@ -11,6 +11,7 @@ import {
   type InMemoryUsersRepository,
   type InMemoryVideosRepository,
   type InMemoryRefreshTokensRepository,
+  type InMemorySessionsRepository,
 } from "./in-memory-repositories";
 import { createFakeTranscriber } from "./transcriber";
 
@@ -44,19 +45,34 @@ export async function createTestUserAndToken(
 
   const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret-for-unit-tests";
 
-  const token = jwt.sign(
+  // Generate access token (short-lived, 15 minutes)
+  const accessToken = jwt.sign(
     {
       sub: user.id,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
+      type: "access",
     },
     jwtSecret,
-    { expiresIn: "7d" },
+    { expiresIn: "15m" },
   );
 
+  // Create session in database
+  const { Session } = await import("@features/users/domain/session");
+  const accessTokenExpiresAt = new Date();
+  accessTokenExpiresAt.setMinutes(accessTokenExpiresAt.getMinutes() + 15);
+
+  const session = Session.create({
+    userId: user.id,
+    token: accessToken,
+    expiresAt: accessTokenExpiresAt,
+  });
+
+  await repositories.sessionsRepository.createSession(session);
+
   return {
-    token,
+    token: accessToken,
     user: {
       id: user.id,
       firstName: user.firstName,
@@ -78,6 +94,7 @@ type InMemoryApp = {
     transcriptionsRepository: InMemoryTranscriptionsRepository;
     usersRepository: InMemoryUsersRepository;
     refreshTokensRepository: InMemoryRefreshTokensRepository;
+    sessionsRepository: InMemorySessionsRepository;
   };
   transcriber: ReturnType<typeof createFakeTranscriber>;
   chapterGenerator: ReturnType<typeof createFakeChapterGenerator>;
