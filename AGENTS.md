@@ -6,3 +6,7 @@
 # Language Rules
 
 - Always talk to me in Brazillian Portuguese, unless I ask otherwise.
+
+# Other Rules
+
+- You must not put comments in the code, unless it's really necessary.
